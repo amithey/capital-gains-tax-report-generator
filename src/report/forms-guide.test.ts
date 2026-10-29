@@ -68,7 +68,7 @@ describe("conditional filing guide", () => {
     expect(buildFormsGuide({ ...base, taxYear }).items.find((item) => item.formId === "135")?.sourceUrl).toContain(`payment-${taxYear}-`);
   });
   it("rejects unresearched years instead of substituting forms", () => {
-    expect(() => buildFormsGuide({ ...base, taxYear: 2023 })).toThrow();
+    expect(() => buildFormsGuide({ ...base, taxYear: 2019 })).toThrow();
   });
   it("distinguishes self-reported evidence from official readiness", () => {
     const guide = buildFormsGuide({ ...base, filing: { ...completeProfile, allDocuments: "unknown", bankEvidence: "no" } });

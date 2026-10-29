@@ -69,7 +69,7 @@ export interface WizardFields {
 export const initialFields: WizardFields = {
   filing: { ...EMPTY_FILING_PROFILE },
   profiles: { employee: false, selfEmployed: false, investor: false, landlord: false },
-  taxYear: 2024,
+  taxYear: 2025,
   stepIndex: 0,
   employers: [{ name: "", income: "", withheld: "" }],
   pension: "",

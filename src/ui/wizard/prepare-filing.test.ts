@@ -48,7 +48,7 @@ describe("annual filing preparation boundary", () => {
     expect(prepared.issues[0]?.step).toBe("employee");
   });
   it("never substitutes forms for an unsupported tax year", () => {
-    const prepared = prepareFiling({ ...fields, taxYear: 2023 }, null, null);
+    const prepared = prepareFiling({ ...fields, taxYear: 2019 }, null, null);
     expect(prepared.result).toBeNull();
     expect(prepared.guide).toBeNull();
   });

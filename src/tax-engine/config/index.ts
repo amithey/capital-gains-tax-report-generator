@@ -1,3 +1,7 @@
+import { TAX_YEAR_2020 } from "./year-2020";
+import { TAX_YEAR_2021 } from "./year-2021";
+import { TAX_YEAR_2022 } from "./year-2022";
+import { TAX_YEAR_2023 } from "./year-2023";
 import { TAX_YEAR_2024 } from "./year-2024";
 import { TAX_YEAR_2025 } from "./year-2025";
 import type { TaxYearConfig } from "./types";
@@ -8,6 +12,10 @@ export type { TaxYearConfig, TaxBracket, CapitalGainsConfig, SalaryCreditsConfig
  * רישום תצורות לפי שנת מס. הוספת שנה = הוספת קובץ year-XXXX.ts ורישומו כאן.
  */
 const REGISTRY: Readonly<Record<number, TaxYearConfig>> = {
+  2020: TAX_YEAR_2020,
+  2021: TAX_YEAR_2021,
+  2022: TAX_YEAR_2022,
+  2023: TAX_YEAR_2023,
   2024: TAX_YEAR_2024,
   2025: TAX_YEAR_2025,
 };

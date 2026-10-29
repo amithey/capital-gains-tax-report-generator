@@ -41,13 +41,13 @@ describe("annual case gate", () => {
     expect(validateCase(fields, null, null).some((i) => i.field === "investment")).toBe(true);
   });
   it("blocks a different-year 867", () => {
-    const fields = employee({ profiles: { ...employee().profiles, investor: true } });
+    const fields = employee({ taxYear: 2024, profiles: { ...employee().profiles, investor: true } });
     expect(() => buildRefundInput(fields, report, null)).toThrow();
     expect(validateCase({ ...fields, taxYear: 2025 }, report, null)).toEqual([]);
   });
   it("excludes stored investment after profile deselection", () => expect(buildRefundInput(employee(), report, null).investment).toBeUndefined());
   it("requires Flex calculation and checks its year", () => {
-    const fields = employee({ profiles: { ...employee().profiles, investor: true } });
+    const fields = employee({ taxYear: 2024, profiles: { ...employee().profiles, investor: true } });
     expect(validateCase(fields, flexImport, null).some((i) => i.field === "investmentCalculation")).toBe(true);
     expect(validateCase(fields, flexImport, flexResult).some((i) => i.field === "investmentYear")).toBe(true);
     expect(validateCase({ ...fields, taxYear: 2025 }, flexImport, flexResult)).toEqual([]);
