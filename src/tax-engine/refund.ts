@@ -109,6 +109,8 @@ export interface RefundResult {
   readonly salaryTaxWithheldIls: number;
   readonly investmentTaxLiabilityIls: number;
   readonly investmentTaxWithheldIls: number;
+  /** יתרת זיכויים שלא נוצלה מול המדרגות וקוזזה מול מס ההשקעות. */
+  readonly creditsAppliedToInvestmentIls: number;
   /** הכנסה עסקית חייבת (עצמאי) שנכללה במדרגות. */
   readonly businessTaxableIncomeIls: number;
   /** מקדמות מס ששולמו (עצמאי). */
@@ -183,10 +185,24 @@ export function computeRefund(input: RefundInput): RefundResult {
 
   // זיכויים נוספים (תרומות/ביטוח חיים/קצבה) + זיכוי פנסיית עצמאי + יישוב מוטב + זיכויים ידניים.
   const sc = config.salaryCredits;
+  // תרומות מזכות עד 30% מההכנסה החייבת (ס' 46); הפקדת עובד לקצבה עד 7% מהמשכורת (פישוט 45א).
   const donations = credits.donationsIls ?? 0;
-  const donationCredit = donations >= sc.donationMinThreshold ? donations * sc.donationCreditRate : 0;
+  const donationCap = (bracketedIncomeIls + (input.investment?.taxableIncomeIls ?? 0)) * sc.donationMaxIncomeShare;
+  const qualifyingDonations = Math.min(donations, donationCap);
+  const donationCredit = donations >= sc.donationMinThreshold ? qualifyingDonations * sc.donationCreditRate : 0;
+  if (donations >= sc.donationMinThreshold && donations > donationCap) {
+    warnings.push(`התרומות חורגות מ-${sc.donationMaxIncomeShare * 100}% מההכנסה החייבת — הזיכוי חושב רק עד התקרה.`);
+  }
   const lifeCredit = (credits.lifeInsuranceIls ?? 0) * sc.lifeInsuranceCreditRate;
-  const pensionCredit = (credits.pensionEmployeeIls ?? 0) * sc.pensionCreditRate;
+  const pensionDeposit = credits.pensionEmployeeIls ?? 0;
+  const pensionCap = totalSalaryIncomeIls * sc.pensionCreditMaxSalaryShare;
+  const pensionCredit = Math.min(pensionDeposit, pensionCap) * sc.pensionCreditRate;
+  if (pensionDeposit > pensionCap) {
+    warnings.push(
+      `הפקדות העובד לקצבה גבוהות מ-${sc.pensionCreditMaxSalaryShare * 100}% מהמשכורת — הזיכוי חושב עד שיעור זה. ` +
+        "בדקו שהזנתם את הפקדות העובד בלבד (שדה 045/086), בלי חלק המעסיק.",
+    );
+  }
   const selfEmployedPensionCredit = se?.pensionCreditIls ?? 0;
   // זיכוי יישוב מוטב: שיעור מההכנסה החייבת מיגיעה אישית, עד תקרת היישוב.
   const yishuvMutavCreditIls = input.yishuvMutav
@@ -202,10 +218,23 @@ export function computeRefund(input: RefundInput): RefundResult {
     additionalCreditsIls;
 
   // הזיכויים אינם מחזירים מעבר לחבות (לא ניתנים להחזר) → חבות לא יורדת מתחת ל-0.
-  const salaryTaxLiabilityIls = Math.max(0, salaryGrossTaxIls - creditPointsValueIls - otherCreditsIls);
+  const personalCreditsIls = creditPointsValueIls + otherCreditsIls;
+  const salaryTaxLiabilityIls = Math.max(0, salaryGrossTaxIls - personalCreditsIls);
+  // יתרת זיכויים שלא נוצלה מול המדרגות מקוזזת מול מס ההשקעות (מקור נפוץ להחזר לגמלאים/משקיעים
+  // בלי משכורת גבוהה). טעון אימות רו"ח.
+  let unusedCreditsIls = Math.max(0, personalCreditsIls - salaryGrossTaxIls);
 
   const inv = input.investment;
-  const investmentTaxLiabilityIls = inv ? inv.capitalGainsTaxDueIls + inv.dividendTaxDueIls : 0;
+  const investmentTaxBeforeCreditsIls = inv ? inv.capitalGainsTaxDueIls + inv.dividendTaxDueIls : 0;
+  const creditsAppliedToInvestmentIls = Math.min(unusedCreditsIls, investmentTaxBeforeCreditsIls);
+  unusedCreditsIls -= creditsAppliedToInvestmentIls;
+  const investmentTaxLiabilityIls = investmentTaxBeforeCreditsIls - creditsAppliedToInvestmentIls;
+  if (creditsAppliedToInvestmentIls > 0) {
+    notes.push(
+      `נקודות זיכוי וזיכויים שלא נוצלו מול מס ההכנסה (${Math.round(creditsAppliedToInvestmentIls).toLocaleString()} ₪) ` +
+        "קוזזו מול המס על הכנסות ההשקעה.",
+    );
+  }
   const investmentTaxWithheldIls = inv ? inv.capitalGainsTaxWithheldIls + inv.dividendTaxWithheldIls : 0;
 
   // שכירות: השוואת מסלולים עם context של המדרגות — תוספת מעל ההכנסה הממודרגת.
@@ -224,7 +253,9 @@ export function computeRefund(input: RefundInput): RefundResult {
       rentalComparison.tracks.find((t) => t.track === wanted && t.available) ??
       rentalComparison.tracks.find((t) => t.track === rentalComparison!.recommendedTrack)!;
     rentalChosenTrack = chosen.track;
-    rentalTaxLiabilityIls = chosen.taxIls;
+    // במסלול השולי יתרת הזיכויים מקטינה גם את מס השכירות; במסלול 10% אין זיכויים (ס' 122).
+    const rentalCreditIls = chosen.track === "marginal" ? Math.min(unusedCreditsIls, chosen.taxIls) : 0;
+    rentalTaxLiabilityIls = chosen.taxIls - rentalCreditIls;
     rentalTaxableForSurtax = chosen.taxableIncomeIls;
     warnings.push(...rentalComparison.warnings);
     if (input.rental.chosenTrack && input.rental.chosenTrack !== rentalComparison.recommendedTrack) {
@@ -234,13 +265,22 @@ export function computeRefund(input: RefundInput): RefundResult {
   }
 
   // מס יסף: 3% על ההכנסה החייבת הכוללת מעל הסף (כולל רווחי הון ושכ"ד חייב).
+  // מ-2025 נוספים 2% על החלק שמעל הסף שמקורו בהכנסה שאינה מיגיעה אישית; ההכנסה מיגיעה
+  // אישית "ממלאת" את הסף קודם.
   const surtaxBaseIls =
     bracketedIncomeIls + rentalTaxableForSurtax + (inv?.taxableIncomeIls ?? 0);
-  const surtaxIls = Math.max(0, surtaxBaseIls - config.surtax.thresholdIls) * config.surtax.rate;
+  const threshold = config.surtax.thresholdIls;
+  const passiveAboveThresholdIls = Math.max(0, surtaxBaseIls - Math.max(threshold, bracketedIncomeIls));
+  const surtaxIls =
+    Math.max(0, surtaxBaseIls - threshold) * config.surtax.rate +
+    passiveAboveThresholdIls * config.surtax.capitalIncomeExtraRate;
   if (surtaxIls > 0) {
     notes.push(
-      `הכנסתך החייבת הכוללת עוברת את סף מס היסף (${config.surtax.thresholdIls.toLocaleString()} ₪) — ` +
-        `נוסף מס יסף של ${config.surtax.rate * 100}% על החלק שמעל.`,
+      `הכנסתך החייבת הכוללת עוברת את סף מס היסף (${threshold.toLocaleString()} ₪) — ` +
+        `נוסף מס יסף של ${config.surtax.rate * 100}% על החלק שמעל` +
+        (passiveAboveThresholdIls > 0 && config.surtax.capitalIncomeExtraRate > 0
+          ? `, ועוד ${config.surtax.capitalIncomeExtraRate * 100}% על החלק שמקורו בהכנסה פסיבית.`
+          : "."),
     );
   }
 
@@ -343,6 +383,7 @@ export function computeRefund(input: RefundInput): RefundResult {
     salaryTaxWithheldIls,
     investmentTaxLiabilityIls,
     investmentTaxWithheldIls,
+    creditsAppliedToInvestmentIls,
     businessTaxableIncomeIls,
     businessAdvancesPaidIls,
     businessCustomerWithheldIls,

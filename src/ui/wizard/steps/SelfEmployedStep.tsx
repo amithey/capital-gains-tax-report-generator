@@ -44,7 +44,6 @@ export function SelfEmployedStep() {
         hint="כל התקבולים מהעסק לפני הוצאות — מתוך החשבוניות/הקבלות שהוצאתם"
         value={fields.seRevenue}
         onChange={(v) => dispatch({ type: "set", patch: { seRevenue: v } })}
-        placeholder="0"
       />
 
       <div className="space-y-3">
@@ -76,7 +75,6 @@ export function SelfEmployedStep() {
                     label="סכום שנתי"
                     value={v.amount}
                     onChange={(amount) => setExpense(cat.id, { amount })}
-                    placeholder="0"
                   />
                 </div>
                 {cat.kind === "proportional" && (
@@ -104,28 +102,24 @@ export function SelfEmployedStep() {
             hint={`ניכוי עד ${Math.round(config.selfEmployed.pensionDeductionRate * 100)}% + זיכוי ${Math.round(config.selfEmployed.pensionCreditRate * 100)}% — מתוך האישור השנתי מקרן הפנסיה`}
             value={fields.sePensionDeposit}
             onChange={(v) => dispatch({ type: "set", patch: { sePensionDeposit: v } })}
-            placeholder="0"
           />
           <Field
             label="הפקדות לקרן השתלמות (עצמאי)"
             hint={`ניכוי עד ${config.selfEmployed.studyFundDeductionRate * 100}% מההכנסה — מתוך האישור השנתי מהקרן`}
             value={fields.seStudyFund}
             onChange={(v) => dispatch({ type: "set", patch: { seStudyFund: v } })}
-            placeholder="0"
           />
           <Field
             label="דמי ביטוח לאומי ששולמו"
             hint="ללא דמי בריאות — מתוך האישור השנתי מביטוח לאומי. 52% מוכרים כניכוי"
             value={fields.seNationalInsurance}
             onChange={(v) => dispatch({ type: "set", patch: { seNationalInsurance: v } })}
-            placeholder="0"
           />
           <Field
             label="מקדמות מס הכנסה ששולמו"
             hint="מקדמות ששילמתם בעצמכם. אין לכלול כאן מס שלקוחות ניכו מהתשלום."
             value={fields.seAdvances}
             onChange={(v) => dispatch({ type: "set", patch: { seAdvances: v } })}
-            placeholder="0"
           />
           <Field
             label="מס שלקוחות ניכו במקור"

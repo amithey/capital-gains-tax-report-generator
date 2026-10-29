@@ -79,7 +79,10 @@ describe("conditional filing guide", () => {
 
 describe("calculation coverage", () => {
   it("simple complete case has no unsupported facts", () => expect(filingCoverageIssues(completeProfile, false, false)).toEqual([]));
-  it.each(["spouse", "benefits", "retirement", "foreignIncome", "carriedLosses", "propertySale", "specialCase"] as const)("blocks ignored %s", (key) => {
+  it("supports spouse and benefits without blocking", () => {
+    expect(filingCoverageIssues({ ...completeProfile, spouse: "yes", benefits: "yes" }, false, false)).toEqual([]);
+  });
+  it.each(["retirement", "foreignIncome", "carriedLosses", "propertySale", "specialCase"] as const)("blocks ignored %s", (key) => {
     expect(filingCoverageIssues({ ...completeProfile, [key]: "yes" }, false, false)).toHaveLength(1);
   });
   it("nonresident and unanswered facts block estimates", () => {

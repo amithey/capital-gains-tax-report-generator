@@ -26,7 +26,7 @@ export const TAX_YEAR_2025: TaxYearConfig = {
     childBirthYear: 1.5,
     child1to5: 2.5,
     child6to17: 1,
-    child18: 1,
+    child18: 0.5,
     newImmigrantEstimate: 1,
     dischargedSoldierEstimate: 1,
     academicDegreeEstimate: 1,
@@ -38,14 +38,16 @@ export const TAX_YEAR_2025: TaxYearConfig = {
     { upTo: 193800, rate: 0.2 },
     { upTo: 269280, rate: 0.31 },
     { upTo: 560280, rate: 0.35 },
-    { upTo: 721560, rate: 0.47 },
-    { upTo: null, rate: 0.5 },
+    // מס היסף אינו חלק מהמדרגות — הוא מחושב בנפרד (surtax) על ההכנסה הכוללת.
+    { upTo: null, rate: 0.47 },
   ],
   salaryCredits: {
     donationCreditRate: 0.35,
     donationMinThreshold: 207,
     lifeInsuranceCreditRate: 0.25,
     pensionCreditRate: 0.35,
+    pensionCreditMaxSalaryShare: 0.07,
+    donationMaxIncomeShare: 0.3,
     note: "שיעורי זיכוי כבדין הנוכחי (תרומות 35%, ביטוח חיים 25%, קצבה 35%). תקרות 2025 ארעיות — טעון אימות.",
   },
   // ארעי — תקרות 2025 טרם אומתו מול פרסומי רשות המסים/ביטוח לאומי.
@@ -73,7 +75,10 @@ export const TAX_YEAR_2025: TaxYearConfig = {
   surtax: {
     thresholdIls: 721560,
     rate: 0.03,
-    note: "מס יסף 3% — סף 2025 כערך 2024 כארעי, טעון אימות.",
+    capitalIncomeExtraRate: 0.02,
+    note:
+      "מס יסף 3% מעל 721,560 ₪ (הסף הוקפא ל-2025). מ-2025 נוספים 2% על החלק שמעל הסף שמקורו בהכנסה " +
+      "שאינה מיגיעה אישית (רווחי הון, דיבידנד, שכירות). טעון אימות.",
   },
   source: "שיעורי רווח הון: פקודת מס הכנסה ס'91. מדרגות/נק' זיכוי 2025: ארעי — טעון אימות.",
 };

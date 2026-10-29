@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "מחולל דוח מס לרווחי הון",
-  description: "חישוב רווחי/הפסדי הון בשקלים מדוח פעילות של מתווך זר (IBKR)",
+  title: "מחשבון החזר מס",
+  description: "אומדן החזר מס ורשימת מסמכים לשכירים, עצמאים, משקיעים ובעלי דירה להשכרה — העיבוד בדפדפן בלבד",
 };
 
 export default function RootLayout({

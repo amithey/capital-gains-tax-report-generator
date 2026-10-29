@@ -67,7 +67,6 @@ export function RentalStep() {
           hint={`תקרת הפטור ב-${fields.taxYear}: ${cap.toLocaleString()} ₪`}
           value={fields.rentMonthly}
           onChange={(v) => dispatch({ type: "set", patch: { rentMonthly: v } })}
-          placeholder="0"
         />
         <Field
           label="חודשי השכרה בשנה"
@@ -80,7 +79,6 @@ export function RentalStep() {
           hint="למשל תשלום 10% — אם שולם"
           value={fields.rentTaxPaid}
           onChange={(v) => dispatch({ type: "set", patch: { rentTaxPaid: v } })}
-          placeholder="0"
         />
       </div>
 
@@ -98,38 +96,32 @@ export function RentalStep() {
             hint="מהאישור השנתי של הבנק — רכיב הריבית בלבד"
             value={fields.rentMortgageInterest}
             onChange={(v) => dispatch({ type: "set", patch: { rentMortgageInterest: v } })}
-            placeholder="0"
           />
           <Field
             label="תיקונים ואחזקה"
             value={fields.rentRepairs}
             onChange={(v) => dispatch({ type: "set", patch: { rentRepairs: v } })}
-            placeholder="0"
           />
           <Field
             label="דמי ניהול / תיווך"
             value={fields.rentManagement}
             onChange={(v) => dispatch({ type: "set", patch: { rentManagement: v } })}
-            placeholder="0"
           />
           <Field
             label="ביטוח מבנה"
             value={fields.rentInsurance}
             onChange={(v) => dispatch({ type: "set", patch: { rentInsurance: v } })}
-            placeholder="0"
           />
           <Field
             label="הוצאות אחרות"
             value={fields.rentOther}
             onChange={(v) => dispatch({ type: "set", patch: { rentOther: v } })}
-            placeholder="0"
           />
           <Field
             label="שווי המבנה (לפחת)"
             hint={`ללא רכיב הקרקע — פחת ${config.rental.depreciationRateDefault * 100}% לשנה`}
             value={fields.rentDepreciationBasis}
             onChange={(v) => dispatch({ type: "set", patch: { rentDepreciationBasis: v } })}
-            placeholder="0"
           />
         </div>
         <label className="flex items-center gap-2 text-sm text-slate-700">

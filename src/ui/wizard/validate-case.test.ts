@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseNumericEntry, validateCase } from "./validate-case";
-import { initialFields, type WizardFields } from "./wizard-state";
+import { initialFields, restoreFields, type WizardFields } from "./wizard-state";
 import { buildRefundInput } from "./build-refund-input";
 import type { ImportResult } from "@/ui/import-file";
 import { computeAnnualReturn } from "@/tax-engine";
@@ -63,5 +63,19 @@ describe("annual case gate", () => {
   it.each(["0", "13", "1.5", "abc", ""])("rejects rental month value %j", (rentMonths) => {
     const fields = employee({ profiles: { ...employee().profiles, landlord: true }, rentMonthly: "4000", rentTaxPaid: "0", rentMonths });
     expect(validateCase(fields, null, null).some((i) => i.field.startsWith("rentMonths"))).toBe(true);
+  });
+});
+
+describe("restoreFields", () => {
+  it("restores saved answers and fills newer defaults", () => {
+    const restored = restoreFields(JSON.stringify({ taxYear: 2025, filing: { spouse: "yes" } }));
+    expect(restored?.taxYear).toBe(2025);
+    expect(restored?.filing.spouse).toBe("yes");
+    expect(restored?.filing.resident).toBe("unknown");
+    expect(restored?.otherIncome).toBe("");
+  });
+  it("ignores corrupt storage", () => {
+    expect(restoreFields("{not json")).toBeNull();
+    expect(restoreFields(null)).toBeNull();
   });
 });

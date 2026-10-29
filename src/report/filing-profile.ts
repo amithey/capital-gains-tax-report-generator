@@ -32,8 +32,8 @@ export interface FilingQuestion {
 
 export const FILING_QUESTIONS: readonly FilingQuestion[] = [
   { key: "resident", label: "הייתם תושבי ישראל לאורך כל שנת המס?", hint: "מעבר לארץ או לחו״ל עשוי לשנות את החישוב.", scope: "all", section: "income" },
-  { key: "spouse", label: "הייתם נשואים בשנת המס?", hint: "ייתכן שצריך לצרף גם את נתוני בן או בת הזוג, לרבות מצב ללא הכנסה או דוח נפרד.", scope: "all", section: "income" },
-  { key: "benefits", label: "קיבלתם פנסיה או תשלומים מביטוח לאומי?", hint: "למשל אבטלה, לידה, מילואים או פגיעה בעבודה. לא כל קצבה חייבת במס; צריך לזהות את סוג התשלום ולמנוע ספירה כפולה דרך המעסיק.", scope: "all", section: "income" },
+  { key: "spouse", label: "הייתם נשואים בשנת המס?", hint: "האומדן מניח חישוב נפרד לכל בן זוג על הכנסתו מעבודה — המצב הנפוץ כששניכם שכירים או עצמאים. בבקשת ההחזר מצרפים גם את פרטי בן/בת הזוג.", scope: "all", section: "income" },
+  { key: "benefits", label: "קיבלתם פנסיה או תשלומים מביטוח לאומי?", hint: "למשל אבטלה, לידה, מילואים או פנסיה מקרן. אם כן, תתבקשו להזין את הסכום החייב והמס שנוכה מהאישור השנתי.", scope: "all", section: "income" },
   { key: "retirement", label: "קיבלתם פיצויים או כספים עקב פרישה?", hint: "אוספים טופס 161 ואישורי מס. פריסה או פטור דורשים חישוב נפרד.", scope: "all", section: "income" },
   { key: "foreignIncome", label: "היו הכנסות מחו״ל שלא מופיעות בדוח ההשקעות שהעליתם?", hint: "למשל שכר, שכירות, ריבית או דיבידנד. מקום הברוקר לבדו אינו קובע את מקור ההכנסה.", scope: "all", section: "income" },
   { key: "carriedLosses", label: "יש הפסדים משנים קודמות שתרצו לקזז?", hint: "צריך את הדוחות והיתרות מהשנים הקודמות. תקופת בקשת החזר אינה מגבלת שש שנים גורפת להעברת הפסדים.", scope: "all", section: "income" },
@@ -50,6 +50,9 @@ export function filingQuestions(business: boolean, rental: boolean): readonly Fi
   return FILING_QUESTIONS.filter((q) => q.scope === "all" || (q.scope === "business" && business) || (q.scope === "rental" && rental));
 }
 
+/** נסיבות ש"כן" עליהן נתמך בחישוב: בן/בת זוג (חישוב נפרד) וקצבאות (סכומים מוזנים בשלב הבדיקה). */
+const SUPPORTED_WHEN_YES: ReadonlySet<keyof FilingProfile> = new Set(["spouse", "benefits"]);
+
 /** עוצר אומדן כולל כאשר ידוע שחסרה יכולת חישוב; אינו תחליף לבדיקת חובת דיווח. */
 export function filingCoverageIssues(profile: FilingProfile, business: boolean, rental: boolean): string[] {
   const issues: string[] = [];
@@ -57,7 +60,7 @@ export function filingCoverageIssues(profile: FilingProfile, business: boolean, 
     if (q.section === "documents" || q.key === "filingDuty") continue;
     const answer = profile[q.key];
     if (answer === "unknown") issues.push(`צריך להשלים: ${q.label}`);
-    else if (q.key === "resident" ? answer === "no" : answer === "yes") {
+    else if (q.key === "resident" ? answer === "no" : answer === "yes" && !SUPPORTED_WHEN_YES.has(q.key)) {
       issues.push(`${q.label} הנתון דורש הרחבת חישוב או בדיקה מקצועית שעדיין אינן כלולות במוצר. לא נציג אומדן כולל שמתעלם ממנו.`);
     }
   }

@@ -263,3 +263,67 @@ describe("computeRefund — כל הפרופילים יחד", () => {
     expect(sumWithheld).toBeCloseTo(r.totalWithheldIls, 2);
   });
 });
+
+describe("computeRefund — מס יסף ותקרות זיכוי", () => {
+  it("מס היסף אינו נספר פעמיים מעל הסף (47% במדרגות + 3% בנפרד)", () => {
+    const r = computeRefund({ taxYear: 2024, employers: [{ taxableIncomeIls: 821560, taxWithheldIls: 0 }], creditPoints: 0 });
+    const upToThreshold = incomeTaxOnBrackets(721560, brackets2024);
+    expect(r.salaryGrossTaxIls - upToThreshold).toBeCloseTo(100000 * 0.47, 2);
+    expect(r.surtaxIls).toBeCloseTo(3000, 2);
+  });
+
+  it("2025: תוספת 2% על הכנסה פסיבית שמעל הסף, אחרי הכנסה מיגיעה אישית", () => {
+    const investment = {
+      capitalGainsTaxDueIls: 50000,
+      capitalGainsTaxWithheldIls: 50000,
+      dividendTaxDueIls: 0,
+      dividendTaxWithheldIls: 0,
+      taxableIncomeIls: 200000,
+    };
+    const employers = [{ taxableIncomeIls: 621560, taxWithheldIls: 0 }];
+    // בסיס 821,560 → 100,000 מעל הסף, כולו מהשקעות.
+    const r2025 = computeRefund({ taxYear: 2025, employers, creditPoints: 0, investment });
+    expect(r2025.surtaxIls).toBeCloseTo(100000 * 0.05, 2);
+    const r2024 = computeRefund({ taxYear: 2024, employers, creditPoints: 0, investment });
+    expect(r2024.surtaxIls).toBeCloseTo(100000 * 0.03, 2);
+  });
+
+  it("יתרת נקודות זיכוי שלא נוצלה מקטינה את מס ההשקעות", () => {
+    const r = computeRefund({
+      taxYear: 2024,
+      employers: [],
+      creditPoints: 2.25,
+      investment: {
+        capitalGainsTaxDueIls: 10000,
+        capitalGainsTaxWithheldIls: 10000,
+        dividendTaxDueIls: 0,
+        dividendTaxWithheldIls: 0,
+        taxableIncomeIls: 40000,
+      },
+    });
+    expect(r.creditsAppliedToInvestmentIls).toBeCloseTo(6534, 2);
+    expect(r.investmentTaxLiabilityIls).toBeCloseTo(3466, 2);
+    expect(r.refundIls).toBeCloseTo(6534, 2);
+  });
+
+  it("זיכוי פנסיה מוגבל ל-7% מהמשכורת ומתריע", () => {
+    const r = computeRefund({
+      taxYear: 2024,
+      employers: [{ taxableIncomeIls: 100000, taxWithheldIls: 10000 }],
+      creditPoints: 0,
+      credits: { pensionEmployeeIls: 20000 },
+    });
+    expect(r.otherCreditsIls).toBeCloseTo(7000 * 0.35, 2);
+    expect(r.warnings.some((w) => w.includes("045/086"))).toBe(true);
+  });
+
+  it("זיכוי תרומות מוגבל ל-30% מההכנסה החייבת", () => {
+    const r = computeRefund({
+      taxYear: 2024,
+      employers: [{ taxableIncomeIls: 10000, taxWithheldIls: 0 }],
+      creditPoints: 0,
+      credits: { donationsIls: 5000 },
+    });
+    expect(r.otherCreditsIls).toBeCloseTo(3000 * 0.35, 2);
+  });
+});

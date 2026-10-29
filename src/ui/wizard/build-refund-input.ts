@@ -112,5 +112,8 @@ export function buildRefundInput(
     ...(investment ? { investment: investment.input } : {}),
     ...(selfEmployed ? { selfEmployed } : {}),
     ...(rental ? { rental } : {}),
+    ...(fields.filing.benefits === "yes"
+      ? { otherIncome: { taxableIls: num(fields.otherIncome), withheldIls: num(fields.otherWithheld) } }
+      : {}),
   };
 }

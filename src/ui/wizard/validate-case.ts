@@ -41,6 +41,10 @@ export function validateCase(fields: WizardFields, imported: ImportResult | null
   for (const [key, label] of [["pension", "הפקדות עובד לפנסיה"], ["life", "ביטוח חיים"], ["donations", "תרומות"]] as const) {
     if (fields.profiles.employee) check(key, fields[key], label, "employee", false);
   }
+  if (fields.filing.benefits === "yes") {
+    check("otherIncome", fields.otherIncome, "קצבאות וביטוח לאומי - סכום חייב", "filing");
+    check("otherWithheld", fields.otherWithheld, "קצבאות וביטוח לאומי - מס שנוכה", "filing");
+  }
   if (fields.profiles.selfEmployed) {
     check("seRevenue", fields.seRevenue, "הכנסה מעסק", "selfEmployed");
     check("seAdvances", fields.seAdvances, "מקדמות מס ששולמו", "selfEmployed");

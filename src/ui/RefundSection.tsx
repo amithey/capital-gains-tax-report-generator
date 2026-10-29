@@ -119,14 +119,12 @@ export function RefundSection({
               hint="שדה 158/172 בטופס 106"
               value={e.income}
               onChange={(v) => updateEmployer(i, { income: v })}
-              placeholder="0"
             />
             <Field
               label="מס הכנסה שנוכה"
               hint="שדה 042 בטופס 106"
               value={e.withheld}
               onChange={(v) => updateEmployer(i, { withheld: v })}
-              placeholder="0"
             />
             {employers.length > 1 && (
               <button
@@ -156,9 +154,9 @@ export function RefundSection({
           value={creditPoints}
           onChange={onCreditPointsChange}
         />
-        <Field label="הפקדות לפנסיה (עובד)" hint="שדה 045/086 — זיכוי 45א" value={pension} onChange={setPension} placeholder="0" />
-        <Field label="ביטוח חיים" hint="שדה 036/081" value={life} onChange={setLife} placeholder="0" />
-        <Field label="תרומות למוסד מוכר" hint="שדה 037/237 — זיכוי לפי ס'46" value={donations} onChange={setDonations} placeholder="0" />
+        <Field label="הפקדות לפנסיה (עובד)" hint="שדה 045/086 — זיכוי 45א" value={pension} onChange={setPension} />
+        <Field label="ביטוח חיים" hint="שדה 036/081" value={life} onChange={setLife} />
+        <Field label="תרומות למוסד מוכר" hint="שדה 037/237 — זיכוי לפי ס'46" value={donations} onChange={setDonations} />
       </div>
 
       <RefundView result={result} />

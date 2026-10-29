@@ -26,18 +26,23 @@ export function RefundView({ result }: { result: RefundResult }) {
       {/* פירוט החישוב */}
       <section className="rounded-lg border border-slate-200 bg-white p-4 text-sm">
         <h3 className="mb-2 font-semibold">איך הגענו למספר</h3>
-        <Row label="הכנסה חייבת ממשכורת" value={ils(result.totalSalaryIncomeIls)} />
-        <Row label="מס לפי מדרגות" value={ils(result.salaryGrossTaxIls)} />
+        {result.totalSalaryIncomeIls > 0 && <Row label="הכנסה חייבת ממשכורת" value={ils(result.totalSalaryIncomeIls)} />}
+        {result.businessTaxableIncomeIls > 0 && <Row label="הכנסה חייבת מעסק" value={ils(result.businessTaxableIncomeIls)} />}
+        {result.otherTaxableIncomeIls > 0 && <Row label="הכנסה חייבת מקצבאות/ביטוח לאומי" value={ils(result.otherTaxableIncomeIls)} />}
+        <Row label="מס לפי מדרגות על סך ההכנסות האלה" value={ils(result.salaryGrossTaxIls)} />
         <Row label="פחות: שווי נקודות זיכוי" value={`− ${ils(result.creditPointsValueIls)}`} />
         <Row label="פחות: זיכויים נוספים" value={`− ${ils(result.otherCreditsIls)}`} />
         <Row label="חבות מס על הכנסה ממודרגת" value={ils(result.salaryTaxLiabilityIls)} strong />
         {result.investmentTaxLiabilityIls > 0 && (
           <Row label="חבות מס על השקעות" value={ils(result.investmentTaxLiabilityIls)} />
         )}
+        {result.creditsAppliedToInvestmentIls > 0 && (
+          <Row label="מתוכו קוזזו: זיכויים שלא נוצלו" value={`− ${ils(result.creditsAppliedToInvestmentIls)}`} />
+        )}
         {result.rentalTaxLiabilityIls > 0 && (
           <Row label="חבות מס על שכירות" value={ils(result.rentalTaxLiabilityIls)} />
         )}
-        {result.surtaxIls > 0 && <Row label="מס יסף (3%)" value={ils(result.surtaxIls)} />}
+        {result.surtaxIls > 0 && <Row label="מס יסף" value={ils(result.surtaxIls)} />}
         <div className="my-2 border-t border-slate-100" />
         <Row label="סך חבות המס" value={ils(result.totalLiabilityIls)} strong />
         <Row label="סך המס שכבר נוכה" value={ils(result.totalWithheldIls)} strong />

@@ -1,6 +1,7 @@
 "use client";
 import { filingQuestions } from "@/report/filing-profile";
 import { useWizard } from "../wizard-state";
+import { Field } from "../Field";
 
 export function FilingStep() {
   const { fields, dispatch } = useWizard();
@@ -16,8 +17,12 @@ export function FilingStep() {
           if (answer !== "unknown" && answer !== "yes" && answer !== "no") return;
           dispatch({ type: "set", patch: { filing: { ...fields.filing, [q.key]: answer } } });
         }}><option value="unknown">לא בטוח / טרם נבדק</option><option value="yes">כן</option><option value="no">לא</option></select>
+        {q.key === "benefits" && fields.filing.benefits === "yes" && <div className="grid gap-3 rounded-lg border border-slate-100 bg-slate-50 p-3 sm:col-span-2 md:grid-cols-2">
+          <Field label="סכום חייב במס מקצבאות וביטוח לאומי" hint="סך כל האישורים השנתיים (ביטוח לאומי, קרן פנסיה). בלי תשלומים שכבר כלולים ב-106 של המעסיק, כמו מילואים ששולמו דרכו." value={fields.otherIncome} onChange={(v) => dispatch({ type: "set", patch: { otherIncome: v } })} />
+          <Field label="מס הכנסה שנוכה מהם" hint="לפי אותם אישורים. אם לא נוכה מס, הזינו 0." value={fields.otherWithheld} onChange={(v) => dispatch({ type: "set", patch: { otherWithheld: v } })} />
+        </div>}
       </div>)}
     </fieldset>)}
-    <p className="text-xs text-slate-600">התשובות נשארות בזיכרון הדפדפן ונמחקות ברענון. אינו מהווה ייעוץ מס; יש לאמת מול רואה חשבון.</p>
+    <p className="text-xs text-slate-600">התשובות נשמרות רק בלשונית הזו בדפדפן ונמחקות כשסוגרים אותה. אינו מהווה ייעוץ מס; יש לאמת מול רואה חשבון.</p>
   </div>;
 }

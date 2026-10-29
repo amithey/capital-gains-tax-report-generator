@@ -23,7 +23,21 @@ describe("annual filing preparation boundary", () => {
     expect(prepared.guide).not.toBeNull();
     expect(prepared.issues.some((issue) => issue.step === "filing")).toBe(true);
   });
-  it.each(["benefits", "spouse", "propertySale", "carriedLosses", "foreignIncome"] as const)("does not calculate around unsupported %s", (key) => {
+  it("married users still get an estimate (separate calculation)", () => {
+    const prepared = prepareFiling({ ...fields, filing: { ...filing, spouse: "yes" } }, null, null);
+    expect(prepared.result).not.toBeNull();
+    expect(prepared.guide?.items.some((item) => item.formId === "בן/בת זוג")).toBe(true);
+  });
+  it("benefits block until their amounts are entered, then join the brackets", () => {
+    const withBenefits = { ...fields, filing: { ...filing, benefits: "yes" as const } };
+    const blocked = prepareFiling(withBenefits, null, null);
+    expect(blocked.result).toBeNull();
+    expect(blocked.issues.every((issue) => issue.step === "filing")).toBe(true);
+    const prepared = prepareFiling({ ...withBenefits, otherIncome: "20000", otherWithheld: "0" }, null, null);
+    expect(prepared.result?.otherTaxableIncomeIls).toBe(20000);
+    expect(prepared.result?.totalSalaryIncomeIls).toBe(100000);
+  });
+  it.each(["propertySale", "carriedLosses", "foreignIncome"] as const)("does not calculate around unsupported %s", (key) => {
     const prepared = prepareFiling({ ...fields, filing: { ...filing, [key]: "yes" } }, null, null);
     expect(prepared.result).toBeNull();
     expect(prepared.issues).toHaveLength(1);

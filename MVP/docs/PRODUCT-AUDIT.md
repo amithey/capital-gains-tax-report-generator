@@ -51,3 +51,14 @@ Production build, live exchange API, browser rendering, printed pagination, depl
 - Screen and print share the preparation boundary: unknown or unsupported facts suppress the combined estimate while allowing an incomplete preparation checklist. Neither output is an official filing form.
 - Blocked combined estimates for 867 dividends whose withholding/origin are not fully represented by the current adapter.
 - Browser/print visual verification for this change was blocked by the browser tool's usage-limit rejection; it must not be represented as passed.
+
+## Follow-up: calculation fixes and service coverage (2026-10-29)
+
+- Surtax was double-counted: the top bracket was 50% (47% + 3%) while the 3% surtax was also added separately. The top bracket is now 47%.
+- 2025: the additional 2% on non-exertion income above the surtax threshold is applied, with exertion income filling the threshold first.
+- Credit points and personal credits that exceed tax on bracketed income now offset investment tax and marginal-track rental tax (not the 10% track).
+- Credit caps: donations limited to 30% of taxable income; employee pension credit limited to 7% of salary (simplified, no insured-salary ceiling). Child-aged-18 points corrected to 0.5.
+- Married users are no longer blocked (separate-calculation assumption, spouse documents stay in the checklist). Pension/National Insurance payments are entered in the completeness step and join the brackets instead of blocking.
+- Wizard fields persist in sessionStorage (survive refresh, cleared with the tab) with a delete-and-restart control; imported investment files are not persisted.
+- The result breakdown lists every bracketed income source, so the shown numbers add up.
+- Still not verified against official sources: 2025 surtax extra rate, credit offset against capital gains, and the simplified pension cap. Still unsupported: separate couple optimization, reservist credit points, settlement credits UI, carried-forward losses.

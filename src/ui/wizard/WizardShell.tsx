@@ -17,7 +17,7 @@ import { FilingStep } from "./steps/FilingStep";
  * ניהול פוקוס: בכל מעבר צעד הפוקוס עובר לכותרת הצעד (נגישות).
  */
 export function WizardShell() {
-  const { fields, steps, currentStep, next, back, dispatch } = useWizard();
+  const { fields, steps, currentStep, next, back, dispatch, reset } = useWizard();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -93,8 +93,20 @@ export function WizardShell() {
         )}
       </div>
 
-      <div className="print:hidden">
+      <div className="space-y-3 print:hidden">
         <DisclaimerBanner />
+        <p className="text-xs text-zinc-600">
+          הנתונים נשמרים רק בלשונית הזו בדפדפן ולא נשלחים לשרת.{" "}
+          <button
+            type="button"
+            className="text-rose-700 underline"
+            onClick={() => {
+              if (window.confirm("למחוק את כל הנתונים שהוזנו ולהתחיל מחדש?")) reset();
+            }}
+          >
+            מחיקת הנתונים והתחלה מחדש
+          </button>
+        </p>
       </div>
       </div>
     </div>

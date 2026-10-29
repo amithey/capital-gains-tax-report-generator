@@ -38,14 +38,12 @@ export function EmployeeStep() {
               hint="סך המשכורת החייבת במס באישור השנתי, לא הנטו שהתקבל בבנק"
               value={e.income}
               onChange={(v) => updateEmployer(i, { income: v })}
-              placeholder="0"
             />
             <Field
               label="מס הכנסה שנוכה"
               hint="מס הכנסה שנוכה בפועל לפי האישור השנתי, ללא ביטוח לאומי ודמי בריאות"
               value={e.withheld}
               onChange={(v) => updateEmployer(i, { withheld: v })}
-              placeholder="0"
             />
             {fields.employers.length > 1 && (
               <button
@@ -80,21 +78,18 @@ export function EmployeeStep() {
           hint="שדה 045/086 — זיכוי 45א"
           value={fields.pension}
           onChange={(v) => dispatch({ type: "set", patch: { pension: v } })}
-          placeholder="0"
         />
         <Field
           label="ביטוח חיים"
           hint="שדה 036/081"
           value={fields.life}
           onChange={(v) => dispatch({ type: "set", patch: { life: v } })}
-          placeholder="0"
         />
         <Field
           label="תרומות למוסד מוכר"
           hint="שדה 037/237 — זיכוי לפי ס'46"
           value={fields.donations}
           onChange={(v) => dispatch({ type: "set", patch: { donations: v } })}
-          placeholder="0"
         />
       </div>
     </div>

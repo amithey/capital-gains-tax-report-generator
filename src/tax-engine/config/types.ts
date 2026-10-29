@@ -36,6 +36,10 @@ export interface SalaryCreditsConfig {
   readonly lifeInsuranceCreditRate: number;
   /** זיכוי בגין הפקדות עובד לקצבה (סעיף 45א) — שיעור הזיכוי. */
   readonly pensionCreditRate: number;
+  /** הפקדת עובד מזכה עד שיעור זה מהמשכורת (פישוט — ללא תקרת השכר המבוטח). */
+  readonly pensionCreditMaxSalaryShare: number;
+  /** תרומות מזכות עד שיעור זה מההכנסה החייבת (ס' 46). */
+  readonly donationMaxIncomeShare: number;
   readonly note: string;
 }
 
@@ -109,6 +113,8 @@ export interface SurtaxConfig {
   readonly thresholdIls: number;
   /** שיעור מס היסף על החלק שמעל הסף. */
   readonly rate: number;
+  /** תוספת על החלק שמעל הסף שמקורו בהכנסה שאינה מיגיעה אישית (מ-2025). */
+  readonly capitalIncomeExtraRate: number;
   readonly note: string;
 }
 
