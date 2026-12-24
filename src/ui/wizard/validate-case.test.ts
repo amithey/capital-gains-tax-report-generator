@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseNumericEntry, validateCase } from "./validate-case";
-import { initialFields, restoreFields, type WizardFields } from "./wizard-state";
+import { initialFields, wizardReducer, type WizardFields } from "./wizard-state";
 import { buildRefundInput } from "./build-refund-input";
 import type { ImportResult } from "@/ui/import-file";
 import { computeAnnualReturn } from "@/tax-engine";
@@ -14,8 +14,8 @@ const report: ImportResult = { kind: "867", form: {
   turnoverIls: 0, transactionsCount: 0, capitalGainsTaxWithheldIls: 0,
   dividendGrossIls: 0, warnings: [],
 } };
-const flexImport: ImportResult = { kind: "flex", activity: { trades: [], dividends: [], withholdings: [], warnings: [] } };
-const flexResult = computeAnnualReturn({ taxYear: 2025, trades: [], dividends: [], withholdings: [], rates: { base: "ILS", observations: {} } });
+const flexImport: ImportResult = { kind: "flex", activity: { trades: [], dividends: [{ date: "2025-01-01", symbol: "A", currency: "ILS", grossAmount: 100 }], withholdings: [], warnings: [] } };
+const flexResult = computeAnnualReturn({ ...flexImport.activity, taxYear: 2025, rates: { base: "ILS", observations: {} } });
 
 describe("numeric entry states", () => {
   it.each(["", "  "])("keeps %j unknown", (raw) => expect(parseNumericEntry(raw).status).toBe("missing"));
@@ -49,7 +49,7 @@ describe("annual case gate", () => {
   it("requires Flex calculation and checks its year", () => {
     const fields = employee({ taxYear: 2024, profiles: { ...employee().profiles, investor: true } });
     expect(validateCase(fields, flexImport, null).some((i) => i.field === "investmentCalculation")).toBe(true);
-    expect(validateCase(fields, flexImport, flexResult).some((i) => i.field === "investmentYear")).toBe(true);
+    expect(validateCase(fields, flexImport, flexResult).map((i) => i.field)).toEqual(["investmentPeriod", "investmentYear"]);
     expect(validateCase({ ...fields, taxYear: 2025 }, flexImport, flexResult)).toEqual([]);
   });
   it("excludes hidden employee credits", () => {
@@ -66,16 +66,9 @@ describe("annual case gate", () => {
   });
 });
 
-describe("restoreFields", () => {
-  it("restores saved answers and fills newer defaults", () => {
-    const restored = restoreFields(JSON.stringify({ taxYear: 2025, filing: { spouse: "yes" } }));
-    expect(restored?.taxYear).toBe(2025);
-    expect(restored?.filing.spouse).toBe("yes");
-    expect(restored?.filing.resident).toBe("unknown");
-    expect(restored?.otherIncome).toBe("");
-  });
-  it("ignores corrupt storage", () => {
-    expect(restoreFields("{not json")).toBeNull();
-    expect(restoreFields(null)).toBeNull();
-  });
+it("keeps only the selected income sources on a year change", () => {
+  const next = wizardReducer(employee({ donations: "400", creditPoints: "8", otherIncome: "9999",
+    filing: { ...initialFields.filing, spouse: "yes", benefits: "yes" } }), { type: "changeYear", year: 2023 });
+  expect(next).toEqual({ ...initialFields, taxYear: 2023, profiles: employee().profiles,
+    filing: { ...initialFields.filing, benefits: "yes" } });
 });

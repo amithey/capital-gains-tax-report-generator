@@ -8,7 +8,27 @@
 
 body {
   @apply text-zinc-900 antialiased;
-  background-color: #edf6f3;
+  font-family: "Heebo Variable", Arial, sans-serif;
+  color: #163638;
+  background: linear-gradient(115deg, #e0f4f2, #f8fbfa 39%, #f5fbf9 68%, #def5eb) fixed;
+}
+
+body::before, body::after {
+  content: "";
+  pointer-events: none;
+  z-index: -1;
+  position: fixed;
+  width: min(29rem, 28%);
+  height: 80%;
+  background: repeating-radial-gradient(ellipse at -70% 45%, transparent 0 14px, #128d820f 15px 16px, transparent 17px 21px);
+  mask-image: linear-gradient(to right, black, transparent), linear-gradient(transparent, black 30% 65%, transparent);
+  mask-composite: intersect;
+}
+body::before { top: 4%; left: 0; }
+body::after { bottom: -12%; right: 0; transform: rotate(180deg); }
+input { accent-color: #0f766e; }
+@media (max-width: 767px) {
+  body::after { display: none; }
 }
 
 @layer base {
@@ -20,13 +40,25 @@ body {
 }
 
 @layer components {
-  .wizard-layout { @apply grid min-w-0 gap-6 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-10; }
-  .wizard-content { @apply min-w-0 space-y-6; }
-  .app-header { background-color: #eaf7f8; border-top: 4px solid #0f766e; }
-  .step-link { @apply flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-right text-sm text-zinc-600; }
-  .step-link[aria-current="step"] { @apply bg-emerald-50 font-semibold text-emerald-900; }
-  .step-link:not(:disabled):hover { @apply bg-zinc-100; }
-  .primary-action { @apply min-h-11 rounded-md bg-emerald-800 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-40; }
+  .app-width { @apply mx-auto w-full max-w-6xl px-4 sm:px-8 print:p-0; }
+  .wizard-layout { @apply grid min-w-0 gap-3 py-4 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-8 md:py-8 lg:gap-14 lg:py-10 print:py-0; }
+  .wizard-content { @apply min-w-0 space-y-3 sm:space-y-4; }
+  .step-link { @apply relative flex min-h-14 w-full items-center gap-3 text-right text-sm font-medium text-slate-600; }
+  .step-link[aria-current="step"] { @apply font-bold text-teal-800; }
+  .step-link:not(:disabled):hover { @apply text-teal-900 underline; }
+  .step-number { @apply z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white tabular-nums; }
+  .step-link:not(:disabled) .step-number { @apply border-teal-700 bg-teal-700 text-white; }
+  .step-link[aria-current="step"] .step-number { @apply ring-4 ring-teal-700/10; }
+  li:not(:last-child) > .step-link::after {
+    content: "";
+    @apply absolute right-4 top-1/2 h-full w-px bg-teal-800/20;
+  }
+  .source-option {
+    @apply flex min-w-0 cursor-pointer items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm transition-colors hover:border-teal-600 sm:min-h-24 sm:last:col-span-2 lg:gap-4 lg:p-5;
+  }
+  .source-option:has(:checked) { @apply border-teal-700 bg-teal-50 ring-1 ring-teal-700; }
+  .source-icon { @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-lg sm:h-12 sm:w-12; }
+  .primary-action { @apply flex min-h-12 items-center justify-center gap-4 rounded-lg bg-teal-700 px-8 py-2.5 font-bold text-white shadow-sm hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-teal-800/70; }
 }
 
 /* סיכום להדפסה/שמירה כ-PDF: רקע לבן, שוליים, RTL. */
@@ -38,6 +70,7 @@ body {
     background: white;
     direction: rtl;
   }
+  body::before, body::after { display: none; }
   .wizard-layout { display: block; }
   .wizard-content { width: 100%; }
   tr { break-inside: avoid; }

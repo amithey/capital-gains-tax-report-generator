@@ -1,21 +1,23 @@
 "use client";
 
+import { ReceiptText, ShieldCheck } from "lucide-react";
 import { WizardProvider } from "@/ui/wizard/wizard-state";
 import { WizardShell } from "@/ui/wizard/WizardShell";
 
 export default function Home() {
   return (
-    <main className="mx-auto min-h-screen max-w-6xl space-y-8 bg-white px-4 py-6 sm:px-8 md:py-10 print:p-0">
-      <header className="app-header border-b border-teal-100 px-4 py-5 sm:px-6 print:hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold">מחשבון החזר מס</h1>
-          <span className="rounded border border-zinc-200 px-2 py-1 text-xs text-zinc-600">גרסת הכנה</span>
+    <main>
+      <header className="border-b border-teal-900/10 bg-white print:hidden">
+        <div className="app-width flex min-h-16 items-center justify-between gap-3 sm:min-h-20">
+          <h1 className="flex items-center gap-2 text-lg font-extrabold text-teal-950 sm:gap-3 sm:text-2xl">
+            <span className="rounded-lg bg-teal-700 p-2 text-white"><ReceiptText size={23} aria-hidden /></span>
+            מחשבון החזר מס
+          </h1>
+          <span className="flex items-center gap-1.5 text-xs font-medium text-teal-800 sm:text-sm">
+            <ShieldCheck size={18} aria-hidden />עיבוד פרטי בדפדפן
+          </span>
         </div>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-600">
-          מהנתונים שלכם לאומדן ולרשימת מסמכים. העיבוד בדפדפן; הפלט עדיין אינו דוח רשמי להגשה.
-        </p>
       </header>
-
       <WizardProvider>
         <WizardShell />
       </WizardProvider>

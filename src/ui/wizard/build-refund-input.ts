@@ -1,5 +1,6 @@
 import {
   computeFrom867,
+  computeCreditPoints,
   computeSelfEmployed,
   investmentFrom867,
   investmentFromFlex,
@@ -90,6 +91,21 @@ export function investmentFromImport(
   return undefined;
 }
 
+/** שכר שנתי ממקורות בלתי תלויים. בדיקת ההתאמה והשלמות קודמת לחישוב ב-prepareFiling. */
+export function partnerSalaryInput({ filing, partner, taxYear }: WizardFields): RefundInput | null {
+  if (filing.spouse !== "yes" || partner.mode !== "salary") return null;
+  return {
+    taxYear,
+    employers: [{ taxableIncomeIls: num(partner.income), taxWithheldIls: num(partner.withheld) }],
+    creditPoints: num(partner.creditPoints),
+    credits: {
+      pensionEmployeeIls: num(partner.pension),
+      lifeInsuranceIls: num(partner.life),
+      donationsIls: num(partner.donations),
+    },
+  };
+}
+
 export function buildRefundInput(
   fields: WizardFields,
   imported: ImportResult | null,
@@ -104,6 +120,7 @@ export function buildRefundInput(
     taxYear: fields.taxYear,
     employers: fields.profiles.employee ? employersFromFields(fields) : [],
     creditPoints: num(fields.creditPoints),
+    earnedIncomeOnlyPoints: computeCreditPoints(fields.taxYear, fields.eligibility).childPoints,
     credits: fields.profiles.employee ? {
       ...(fields.pension.trim() ? { pensionEmployeeIls: num(fields.pension) } : {}),
       ...(fields.life.trim() ? { lifeInsuranceIls: num(fields.life) } : {}),

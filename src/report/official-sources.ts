@@ -1,5 +1,5 @@
-/** מקורות רשות המסים שנבדקו במחקר 08.09.2026; אין בכך אישור מקצועי למנוע החישוב. */
-export const RESEARCH_DATE = "2026-09-08";
+/** מקורות רשות המסים שנבדקו במחקר 24.12.2026; אין בכך אישור מקצועי למנוע החישוב. */
+export const RESEARCH_DATE = "2026-12-24";
 export const OFFICIAL_SOURCES = {
   refund: { title: "בקשת החזר מס וטופס 135", url: "https://www.gov.il/he/service/itc135" },
   annual2022: { title: "דוח שנתי ונספחים לשנת 2022", url: "https://www.gov.il/he/service/reporting-and-payment-2022-annual-tax-report-for-individuals" },

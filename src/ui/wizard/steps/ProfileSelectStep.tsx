@@ -1,89 +1,59 @@
 "use client";
 
+import { BriefcaseBusiness, Building2, CalendarDays, ChartNoAxesCombined, CircleHelp, HandCoins, Store, type LucideIcon } from "lucide-react";
 import { supportedTaxYears } from "@/tax-engine";
 import { useWizard, type ProfileId } from "../wizard-state";
 
-const PROFILES: { id: ProfileId; title: string; description: string }[] = [
-  {
-    id: "employee",
-    title: "שכיר/ה",
-    description: "משכורת ממעסיק אחד או יותר, לפי טופסי 106.",
-  },
-  {
-    id: "selfEmployed",
-    title: "עצמאי/ת",
-    description: "הכנסות מעסק, הוצאות ומקדמות מס.",
-  },
-  {
-    id: "investor",
-    title: "משקיע/ה בשוק ההון",
-    description: "דוח 867 מבנק או ברוקר ישראלי, או דוח IBKR.",
-  },
-  {
-    id: "landlord",
-    title: "דירה להשקעה",
-    description: "הכנסות מהשכרת דירת מגורים בישראל.",
-  },
+const SOURCES: { id: ProfileId | "benefits"; title: string; description: string; icon: LucideIcon; color: string }[] = [
+  { id: "employee", title: "משכורת", description: "טופס 106 מכל מעסיק", icon: BriefcaseBusiness, color: "bg-teal-100 text-teal-800" },
+  { id: "selfEmployed", title: "עסק עצמאי", description: "הכנסות, הוצאות ומקדמות", icon: Store, color: "bg-orange-100 text-orange-800" },
+  { id: "investor", title: "שוק ההון", description: "דוח 867 או דוח IBKR", icon: ChartNoAxesCombined, color: "bg-blue-100 text-blue-700" },
+  { id: "landlord", title: "שכר דירה", description: "השכרת דירת מגורים בישראל", icon: Building2, color: "bg-violet-100 text-violet-700" },
+  { id: "benefits", title: "פנסיה וביטוח לאומי", description: "למשל קצבה, דמי לידה, מילואים או דמי אבטלה", icon: HandCoins, color: "bg-rose-100 text-rose-700" },
 ];
 
 export function ProfileSelectStep() {
-  const { fields, dispatch } = useWizard();
-  const years = supportedTaxYears();
-
+  const { fields, dispatch, changeYear } = useWizard();
   return (
-    <div className="space-y-6">
-      <p className="text-sm text-zinc-600">
-        אילו מקורות הכנסה היו לכם בשנת המס? סמנו את כל האפשרויות המתאימות.
-      </p>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {PROFILES.map((p) => {
-          const selected = fields.profiles[p.id];
+    <div className="space-y-3 sm:space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-slate-600">אפשר לבחור כמה מקורות הכנסה.</p>
+        <label className="flex items-center gap-2 text-sm font-medium text-teal-950">
+          <CalendarDays size={18} aria-hidden />שנת מס
+          <select className="rounded-md border border-slate-300 bg-white px-3 text-base font-semibold"
+            value={fields.taxYear} onChange={(event) => changeYear(Number(event.target.value))}>
+            {supportedTaxYears().map((year) => <option key={year} value={year}>{year}</option>)}
+          </select>
+        </label>
+      </div>
+      {fields.taxYear === 2020 && <p className="text-sm text-amber-900" role="status">לפי רשות המסים, המועד האחרון לבקשת החזר לשנת 2020 הוא 31.12.2026.</p>}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {SOURCES.map(({ id, title, description, icon: Icon, color }) => {
+          const selected = id === "benefits" ? fields.filing.benefits === "yes" : fields.profiles[id];
           return (
-            <label
-              key={p.id}
-              className={`cursor-pointer rounded-lg border p-4 text-right transition-colors ${
-                selected
-                  ? "border-emerald-700 bg-emerald-50"
-                  : "border-zinc-200 bg-white hover:border-zinc-400"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-base font-semibold">
-                  {p.title}
-                </span>
-                <input type="checkbox" checked={selected} onChange={() => dispatch({ type: "toggleProfile", profile: p.id })} className="h-5 w-5 shrink-0 accent-emerald-800" />
-              </div>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600">{p.description}</p>
+            <label key={id} className="source-option">
+              <span className={`source-icon ${color}`}><Icon size={24} strokeWidth={1.8} aria-hidden /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-lg font-bold">{title}</span>
+                <span className="block text-sm text-slate-600">{description}</span>
+              </span>
+              <input type="checkbox" checked={selected} onChange={() => {
+                if (id === "benefits") dispatch({ type: "set", patch: { filing: { ...fields.filing, benefits: selected ? "no" : "yes" } } });
+                else dispatch({ type: "toggleProfile", profile: id });
+              }} className="h-5 w-5 shrink-0" />
             </label>
           );
         })}
       </div>
-
-      <label className="flex flex-wrap items-center gap-3 border-t border-zinc-200 pt-5 text-sm">
-        <span className="font-medium text-slate-700">שנת המס לחישוב:</span>
-        <select
-          className="rounded-md border border-slate-300 px-3 py-1.5"
-          value={fields.taxYear}
-          onChange={(e) => dispatch({ type: "set", patch: { taxYear: Number(e.target.value) } })}
-        >
-          {years.map((y) => (
-            <option key={y} value={y}>
-              {y}
-            </option>
-          ))}
-        </select>
-        <span className="text-xs text-zinc-600">
-          אפשר לבקש החזר עד 6 שנים אחורה: נתמכות השנים {years[years.length - 1]}–{years[0]}.
-        </span>
-      </label>
-      <details className="border-t border-zinc-200 pt-4 text-sm">
-        <summary className="cursor-pointer font-medium text-emerald-900">אילו נתונים וקבצים אפשר להזין כרגע?</summary>
-        <dl className="mt-3 space-y-3 leading-6 text-zinc-600">
-          <div><dt className="font-semibold text-zinc-900">שכר, עסק ושכירות</dt><dd>הזנה ידנית בלבד. אפשר להזין כמה מעסיקים. בעסק מזינים בנפרד מקדמות ומס שלקוחות ניכו במקור, לפי האישורים השנתיים.</dd></div>
-          <div><dt className="font-semibold text-zinc-900">שוק ההון</dt><dd>קריאה של דוח 867 נתמך ב-PDF או Flex Query ב-XML. כרגע נקלט דוח אחד; איחוד חשבונות ו-Activity CSV עדיין אינם נתמכים.</dd></div>
-          <div><dt className="font-semibold text-zinc-900">מה עדיין דורש השלמה?</dt><dd>106 אינו נקרא אוטומטית. קצבאות וביטוח לאומי מזינים כסכום כולל, ובן או בת זוג מחושבים בנפרד. פרישה, הפסדים קודמים, הכנסות מחו״ל ומס שבח מזוהים בשאלון אך עדיין אינם מחושבים, ולכן עוצרים את האומדן הכולל.</dd></div>
-          <div><dt className="font-semibold text-zinc-900">מסמכים והגשה</dt><dd>מתקבלת רשימת אסמכתאות לפי התשובות. אין עדיין אימות מלא של המסמכים או מילוי טופס רשמי להגשה.</dd></div>
+      <details className="text-sm">
+        <summary className="flex w-fit cursor-pointer items-center gap-2 font-semibold text-teal-800 hover:underline">
+          <CircleHelp size={18} aria-hidden />אילו מסמכים כדאי להכין?
+        </summary>
+        <dl className="mt-3 space-y-3 leading-6 text-slate-600">
+          <div><dt className="font-bold">שכר, עסק ושכירות</dt><dd>מזינים ידנית מטופסי 106, אישורי מקדמות וניכויים, חוזי שכירות וסיכומי הוצאות. לזוג עם שכר ממקורות נפרדים מכינים את טופסי שני בני הזוג.</dd></div>
+          <div><dt className="font-bold">שוק ההון</dt><dd>אפשר להעלות דוח אחד, טופס 867 נתמך ב־PDF או Flex Query ב־XML. אין תמיכה באיחוד חשבונות או ב־Activity CSV.</dd></div>
+          <div><dt className="font-bold">פנסיה וביטוח לאומי</dt><dd>בשלב בדיקת התיק מזינים סכומים חייבים ומס שנוכה מאישורי השנה, בלי לספור שוב תשלום שנכלל במשכורת.</dd></div>
+          <div><dt className="font-bold">מקרים שדורשים בדיקה</dt><dd>פרישה, הפסדים מועברים, מס שבח והכנסות חוץ נוספות מחייבים בדיקה נפרדת. תקבלו רשימת מסמכים בלי אומדן כולל.</dd></div>
         </dl>
       </details>
     </div>

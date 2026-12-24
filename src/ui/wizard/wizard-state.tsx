@@ -1,16 +1,11 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
-import type { AnnualTaxResult } from "@/tax-engine";
+import type { AnnualTaxResult, CreditPointsProfile } from "@/tax-engine";
 import type { ImportResult } from "@/ui/import-file";
 import { EMPTY_FILING_PROFILE, type FilingProfile } from "@/report/filing-profile";
 
-/**
- * ה-state המרכזי של האשף — דף יחיד מונחה-צעדים (לא ראוטים). שדות קלט נשמרים
- * כמחרוזות (כמו ביתר הקוד) והמרה למספרים נעשית רק בחישוב. השדות נשמרים
- * ב-sessionStorage כדי לשרוד רענון, ונמחקים עם סגירת הלשונית; קבצי השקעות
- * מפורסרים אינם נשמרים וצריך להעלותם מחדש.
- */
+/** נתוני התיק נשמרים בזיכרון בלבד עד רענון הדף או איפוס. */
 
 export type ProfileId = "employee" | "selfEmployed" | "investor" | "landlord";
 
@@ -26,7 +21,18 @@ export interface ExpenseRow {
   businessUsePercent: string;
 }
 
+export interface PartnerFields {
+  mode: "unknown" | "none" | "salary" | "other";
+  income: string;
+  withheld: string;
+  creditPoints: string;
+  pension: string;
+  life: string;
+  donations: string;
+}
+
 export interface WizardFields {
+  partner: PartnerFields;
   filing: FilingProfile;
   profiles: Record<ProfileId, boolean>;
   taxYear: number;
@@ -38,6 +44,7 @@ export interface WizardFields {
   donations: string;
   // נקודות זיכוי
   creditPoints: string;
+  eligibility: CreditPointsProfile;
   // קצבאות / ביטוח לאומי (כשנענה "כן" בבדיקת התיק)
   otherIncome: string;
   otherWithheld: string;
@@ -68,6 +75,7 @@ export interface WizardFields {
 
 export const initialFields: WizardFields = {
   filing: { ...EMPTY_FILING_PROFILE },
+  partner: { mode: "unknown", income: "", withheld: "", creditPoints: "", pension: "", life: "", donations: "" },
   profiles: { employee: false, selfEmployed: false, investor: false, landlord: false },
   taxYear: 2025,
   stepIndex: 0,
@@ -76,6 +84,10 @@ export const initialFields: WizardFields = {
   life: "",
   donations: "",
   creditPoints: "2.25",
+  eligibility: {
+    isWoman: false, singleParent: false, parentColumn: "second", children: {},
+    newImmigrant: false, dischargedSoldier: false, academicDegree: false,
+  },
   otherIncome: "",
   otherWithheld: "",
   seRevenue: "",
@@ -101,14 +113,19 @@ export const initialFields: WizardFields = {
 
 export type WizardAction =
   | { type: "set"; patch: Partial<WizardFields> }
+  | { type: "changeYear"; year: number }
   | { type: "toggleProfile"; profile: ProfileId }
   | { type: "goToStep"; index: number }
   | { type: "reset" };
 
-function reducer(state: WizardFields, action: WizardAction): WizardFields {
+export function wizardReducer(state: WizardFields, action: WizardAction): WizardFields {
   switch (action.type) {
     case "set":
       return { ...state, ...action.patch };
+    case "changeYear":
+      // מעבירים רק את בחירת סוגי ההכנסות. סכומים, זכאויות ומסמכים שייכים לשנה אחת.
+      return { ...initialFields, taxYear: action.year, profiles: state.profiles,
+        filing: { ...initialFields.filing, benefits: state.filing.benefits === "yes" ? "yes" : "unknown" } };
     case "toggleProfile":
       return {
         ...state,
@@ -138,7 +155,7 @@ export interface StepMeta {
 
 /** רצף הצעדים נבנה דינמית לפי הפרופילים שנבחרו. */
 export function buildSteps(profiles: Record<ProfileId, boolean>): StepMeta[] {
-  const steps: StepMeta[] = [{ id: "profile", title: "מי אתם?" }];
+  const steps: StepMeta[] = [{ id: "profile", title: "מקורות הכנסה" }];
   if (profiles.employee) steps.push({ id: "employee", title: "משכורת (טופס 106)" });
   if (profiles.selfEmployed) steps.push({ id: "selfEmployed", title: "עסק והוצאות מוכרות" });
   if (profiles.investor) steps.push({ id: "investor", title: "שוק ההון" });
@@ -147,25 +164,6 @@ export function buildSteps(profiles: Record<ProfileId, boolean>): StepMeta[] {
   steps.push({ id: "filing", title: "בדיקת שלמות התיק" });
   steps.push({ id: "results", title: "תוצאה וטפסים" });
   return steps;
-}
-
-const STORAGE_KEY = "tax-refund-wizard:v1";
-
-/** טעינה סלחנית: שדות חסרים מקבלים ברירת מחדל, ונתון פגום מתעלם. */
-export function restoreFields(raw: string | null): WizardFields | null {
-  if (!raw) return null;
-  try {
-    const saved = JSON.parse(raw) as Partial<WizardFields>;
-    if (!saved || typeof saved !== "object") return null;
-    return {
-      ...initialFields,
-      ...saved,
-      filing: { ...initialFields.filing, ...saved.filing },
-      profiles: { ...initialFields.profiles, ...saved.profiles },
-    };
-  } catch {
-    return null;
-  }
 }
 
 interface WizardContextValue {
@@ -183,42 +181,35 @@ interface WizardContextValue {
   importedFileName: string | null;
   setImportedFileName: (s: string | null) => void;
   /** מחיקת כל הנתונים מהדפדפן וחזרה להתחלה. */
+  changeYear: (year: number) => void;
   reset: () => void;
 }
 
 const WizardContext = createContext<WizardContextValue | null>(null);
 
 export function WizardProvider({ children }: { children: ReactNode }) {
-  const [fields, dispatch] = useReducer(reducer, initialFields);
+  const [fields, dispatch] = useReducer(wizardReducer, initialFields);
   const [imported, setImported] = useState<ImportResult | null>(null);
   const [flexResult, setFlexResult] = useState<AnnualTaxResult | null>(null);
   const [importedFileName, setImportedFileName] = useState<string | null>(null);
-  // השמירה מתחילה רק אחרי שהשחזור הוחל, כדי לא לדרוס את הנתונים השמורים בערכי ברירת המחדל.
-  const [hydrated, setHydrated] = useState(false);
-
-  // שחזור אחרי ה-hydration (לא ב-initializer) כדי שה-HTML מהשרת יתאים לרינדור הראשון.
   useEffect(() => {
+    // ניקוי חד-פעמי של נתונים מגרסה קודמת, ללא קריאה או כתיבה מחדש.
     try {
-      const saved = restoreFields(window.sessionStorage.getItem(STORAGE_KEY));
-      if (saved) dispatch({ type: "set", patch: saved });
+      window.sessionStorage.removeItem("tax-refund-wizard:v1");
     } catch {
-      // אחסון חסום (מצב פרטי מחמיר) — ממשיכים בלי שמירה.
+      // אחסון דפדפן חסום.
     }
-    setHydrated(true);
   }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(fields));
-    } catch {
-      // ראו למעלה.
-    }
-  }, [fields, hydrated]);
 
   const steps = useMemo(() => buildSteps(fields.profiles), [fields.profiles]);
   const stepIndex = Math.min(fields.stepIndex, steps.length - 1);
   const currentStep = steps[stepIndex] ?? steps[0]!;
+
+  function clearFiles() {
+    setImported(null);
+    setFlexResult(null);
+    setImportedFileName(null);
+  }
 
   const value: WizardContextValue = {
     fields,
@@ -233,15 +224,17 @@ export function WizardProvider({ children }: { children: ReactNode }) {
     setFlexResult,
     importedFileName,
     setImportedFileName,
+    changeYear: (year) => {
+      const { taxYear, profiles, filing, ...details } = fields;
+      if (taxYear === year) return;
+      const hasData = importedFileName || Object.entries(details).some(([k, v]) => v !== initialFields[k as keyof typeof details])
+        || Object.entries(filing).some(([k, v]) => k !== "benefits" && v !== "unknown");
+      if (hasData && !window.confirm("החלפת שנת המס תמחק את הסכומים, התשובות והקבצים של השנה הנוכחית. להמשיך?")) return;
+      clearFiles();
+      dispatch({ type: "changeYear", year });
+    },
     reset: () => {
-      try {
-        window.sessionStorage.removeItem(STORAGE_KEY);
-      } catch {
-        // ראו למעלה.
-      }
-      setImported(null);
-      setFlexResult(null);
-      setImportedFileName(null);
+      clearFiles();
       dispatch({ type: "reset" });
     },
   };

@@ -15,6 +15,9 @@ export interface FormsGuideInput {
   readonly rentalTrack?: RentalTrackId;
   readonly rentalPartialExemption?: boolean;
   readonly filing?: FilingProfile;
+  readonly requiresReview?: boolean;
+  readonly partnerHasNoIncome?: boolean;
+  readonly hasSurtax?: boolean;
 }
 export interface FormGuideItem {
   readonly formId: string;
@@ -42,7 +45,7 @@ export function buildFormsGuide(input: FormsGuideInput): FormsGuide {
   const foreign = (input.hasInvestment && input.investmentSource === "flex") || profile.foreignIncome === "yes";
   const uncertain = filingQuestions(input.hasSelfEmployment, input.hasRental)
     .some((q) => q.section !== "documents" && profile[q.key] === "unknown");
-  const needsReview = uncertain || profile.resident !== "yes" || profile.specialCase !== "no" ||
+  const needsReview = input.requiresReview || input.hasSurtax || profile.carriedLosses !== "no" || uncertain || profile.resident !== "yes" || profile.specialCase !== "no" ||
     profile.propertySale !== "no" || profile.retirement !== "no" ||
     (input.hasSelfEmployment && profile.microBusiness !== "no") ||
     (input.hasRental && (profile.rentsOwnHome !== "no" || !input.rentalTrack)) ||
@@ -61,8 +64,12 @@ export function buildFormsGuide(input: FormsGuideInput): FormsGuide {
   if (route !== "review") add(route === "135-candidate" ? "135" : "1301", "טופס ראשי לשנת המס שנבחרה", filingExplanation, [], "main", annual.url);
   else add("בדיקת מסלול", "בחירת טופס ראשי", "יש לבדוק התאמה ל-135, ל-1301 או למסלול נפרד. הקישור כולל את טופסי השנה; הם אינם ממולאים אוטומטית כאן.", [], "main");
   if (input.hasEmployment) add("106", `אישורי שכר מכל המעסיקים (${input.employerCount})`, "מחברים את הכנסות השנה ואת המס שנוכה בפועל. ריבוי מעסיקים אינו מבטיח החזר.", ["טופס 106 שנתי מכל מעסיק", "אישורי תיאום מס, אם קיימים"], "attachment", OFFICIAL_SOURCES.refund.url);
-  if (profile.spouse !== "no") add("בן/בת זוג", "הכנסות ונתוני בן או בת הזוג", "האומדן מניח חישוב נפרד לכל בן זוג על הכנסתו מעבודה. בהגשה ממלאים גם את פרטי בן/בת הזוג; אם יש הכנסות פסיביות משותפות (שכירות, השקעות) כדאי לוודא מול רו״ח למי הן מיוחסות.", ["אישורי הכנסה ומס של בן/בת הזוג, או בירור מצב ללא הכנסה ודיווח נפרד"], "attachment", OFFICIAL_SOURCES.refund.url);
-  if (profile.benefits !== "no") add("קצבאות", "פנסיה וביטוח לאומי, אם התקבלו", "יש לסווג את סוג התשלום והחלק החייב ולמנוע ספירה כפולה עם השכר.", ["106 ממשלמי פנסיה", "אישורים שנתיים מביטוח לאומי על תקבולים וניכוי מס"], "attachment", OFFICIAL_SOURCES.refund.url);
+  if (input.hasEmployment && input.employerCount > 1) add("134", "בדיקת הפקדות של כמה מעסיקים", "כדאי לבדוק אם נדרש חישוב נוסף של הפקדות המעסיקים לקופות גמל ולקרנות השתלמות.", ["פירוט הפקדות מכל טופסי 106"], "appendix");
+  if (profile.spouse !== "no") add("בן/בת זוג", "הכנסות ונתוני בן או בת הזוג",
+    input.partnerHasNoIncome ? "סומן שלא הייתה הכנסה לבן או לבת הזוג. יש לבדוק אם קיימת זכאות מיוחדת בגין בן זוג ללא הכנסה."
+      : "בבקשת החזר זוגית מדווחים על ההכנסות של שניכם באותו טופס. יש לבדוק התאמה לחישוב נפרד וייחוס של הכנסות משותפות.",
+    input.partnerHasNoIncome ? ["השלמת פרטים אישיים ומצב משפחתי בהגשה"] : ["טופסי 106 מכל המעסיקים ומשלמי הקצבה של בן או בת הזוג", "אישורי מס, זיכויים והכנסות נוספות של שניכם"], "attachment", OFFICIAL_SOURCES.refund.url);
+  if (profile.benefits !== "no") add("קצבאות", "פנסיה וביטוח לאומי, אם התקבלו", "כוללים רק את החלק החייב שלא דווח כבר בשכר.", ["106 מכל משלם פנסיה", "אישורי הכנסה וניכוי מס שנתיים על אבטלה, דמי פגיעה ומילואים ששולמו ישירות", "אישור לדמי לידה או שמירת היריון, אם התקבלו"], "attachment", OFFICIAL_SOURCES.refund.url);
   if (profile.retirement !== "no") add("161 / 116ג", "פרישה ובדיקת פריסה, לפי הצורך", "פיצויים ופריסה אינם מחושבים במוצר בשלב זה; ההחלטות עשויות להשפיע על מספר שנים.", ["טופס 161 ואישורי פקיד השומה", "אישורי הכנסה לשנות הפריסה הרלוונטיות"], "attachment", OFFICIAL_SOURCES.retirement.url);
   if (input.hasSelfEmployment) {
     add("1320", "דוח הכנסות והוצאות עסק, במסלול הרגיל", "נדרש במסלול הדוח השנתי הרגיל. יש לבדוק בנפרד התאמה לדיווח עסק זעיר; עוסק פטור במע״מ אינו אישור למסלול זה.", ["סיכום הכנסות והוצאות ואסמכתאות", "אישורי מקדמות וניכוי מס במקור מלקוחות", "אישורי הפקדות לפנסיה, השתלמות וביטוח לאומי", "בדיקת 6111 ונספחי פחת 1342/1343 לפי התנאים"], "appendix");
@@ -81,9 +88,13 @@ export function buildFormsGuide(input: FormsGuideInput): FormsGuide {
       : "במסלול הרגיל או בפטור חלקי נדרש פירוט החלק החייב וההוצאות המותרות. דירות בחו״ל והשכרה עסקית דורשות בדיקה אחרת.", ["חוזי שכירות ותקבולים", "הוצאות ואישורי ריבית, אם נדרשים במסלול", "בסיס פחת ובדיקת נספחי פחת, אם נדרש"], "appendix");
   }
   if (profile.propertySale !== "no") add("מקרקעין", "בדיקה נפרדת של עסקה ומס שבח", "מכירת נכס אינה שכירות. יש לבדוק הצהרת עסקה, שומה, פריסה ותיקון שומה בנפרד; אין במוצר חישוב מס שבח.", ["חוזי רכישה ומכירה", "שומת מס שבח, תשלומים והוצאות", "בירור צורך בפריסה ובדוחות לשנות הפריסה"], "attachment", OFFICIAL_SOURCES.property.url);
-  add("זיכויים וניכויים", "אסמכתאות להטבות שנדרשו", "מצרפים רק מסמכים הרלוונטיים להטבה ולשנת המס. אין להניח שכל הפקדה או תרומה מזכה ללא תקרה ותנאים.", ["אישורים שנתיים לקופות וביטוח חיים", "קבלות תרומות מזכות", "לפי המקרה: 119 לימודים, 1312א יישוב מזכה, 116א קרוב עם מוגבלות, תעודת שחרור או עלייה"], "attachment", OFFICIAL_SOURCES.refund.url);
+  add("זיכויים וניכויים", "אסמכתאות להטבות שנדרשו", "מצרפים רק מסמכים הרלוונטיים להטבה ולשנת המס. אין להניח שכל הפקדה או תרומה מזכה ללא תקרה ותנאים.", ["אישורים שנתיים לקופות וביטוח חיים", "קבלות תרומות מזכות", "לימודים (119), יישוב מזכה (1312א), תעודת עלייה או אישור סיום שירות, לפי העניין",
+    "גירושין ומזונות: פסק דין או קביעה שיפוטית רלוונטית",
+    "ילד עם מוגבלות או החזקת קרוב במוסד: 116א ומסמכים תומכים, כולל קבלות על תשלומים למוסד",
+    "פטור בשל נכות או עיוורון: אישור פקיד השומה או תעודת עיוור, לפי העניין"], "attachment", OFFICIAL_SOURCES.refund.url);
   add("חשבון בנק", "אישור חשבון לקבלת החזר", "את פרטי הזיהוי וחשבון הבנק משלימים בהגשה הרשמית, לא באתר זה.", ["אישור ניהול חשבון או צילום צ׳ק"], "attachment", OFFICIAL_SOURCES.refund.url);
   const readinessIssues = ["הפלט הוא תיק הכנה בלבד: עדיין אין מילוי טפסים רשמיים, אימות מקצועי מלא או הגשה לרשות המסים."];
+  if (input.hasSurtax) readinessIssues.push("באומדן נכלל מס יסף. יש לבדוק חובת דוח שנתי לפני בחירת טופס.");
   if (route === "review") readinessIssues.push("טרם הוכרע מסלול הדיווח.");
   if (profile.allDocuments !== "yes") readinessIssues.push("טרם אושר שנאספו כל אישורי ההכנסות והמס.");
   if (profile.bankEvidence !== "yes") readinessIssues.push("טרם אושר שקיים אישור חשבון בנק להחזר.");

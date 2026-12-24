@@ -1,3 +1,5 @@
+// כללי המס כאן הם הנחת עבודה ראשונית וטעונים אימות רו"ח לפני שימוש בפרודקשן.
+import { CHILD_BANDS, childPeriod, type ChildBand } from "./config/child-points";
 import { getTaxYearConfig } from "./config";
 
 /**
@@ -10,11 +12,8 @@ import { getTaxYearConfig } from "./config";
 export interface CreditPointsProfile {
   readonly isWoman: boolean;
   readonly singleParent: boolean;
-  /** מספר ילדים בכל שכבת גיל (פישוט; לכל הורה). */
-  readonly childrenBirthYear: number;
-  readonly children1to5: number;
-  readonly children6to17: number;
-  readonly children18: number;
+  readonly children: Partial<Record<ChildBand, number>>;
+  readonly parentColumn: "first" | "second" | "sole";
   readonly newImmigrant: boolean;
   readonly dischargedSoldier: boolean;
   readonly academicDegree: boolean;
@@ -27,6 +26,7 @@ export interface CreditPointLine {
 
 export interface CreditPointsResult {
   readonly total: number;
+  readonly childPoints: number;
   readonly breakdown: readonly CreditPointLine[];
   readonly note: string;
 }
@@ -39,18 +39,22 @@ export function computeCreditPoints(taxYear: number, profile: CreditPointsProfil
   if (profile.isWoman) breakdown.push({ label: "אישה", points: cp.womanExtra });
   if (profile.singleParent) breakdown.push({ label: "הורה במשפחה חד-הורית", points: cp.singleParent });
 
-  const addChildren = (count: number, perChild: number, label: string): void => {
-    if (count > 0) breakdown.push({ label: `${label} (×${count})`, points: count * perChild });
-  };
-  addChildren(profile.childrenBirthYear, cp.childBirthYear, "ילד/ה בשנת הלידה");
-  addChildren(profile.children1to5, cp.child1to5, "ילד/ה בגיל 1–5");
-  addChildren(profile.children6to17, cp.child6to17, "ילד/ה בגיל 6–17");
-  addChildren(profile.children18, cp.child18, "ילד/ה בגיל 18");
+  let childPoints = 0;
+  for (const band of CHILD_BANDS) {
+    const count = profile.children[band.key] ?? 0;
+    if (!Number.isSafeInteger(count) || count < 0) throw new RangeError("מספר ילדים חייב להיות שלם ולא שלילי");
+    if (!count) continue;
+    const [first, second] = band[childPeriod(taxYear)];
+    // "ילד להורה אחד" כהגדרתו בפקודה מזכה בשתי העמודות, בנפרד מהטבת משפחה חד הורית.
+    const perChild = profile.parentColumn === "sole" ? first + second : profile.parentColumn === "first" ? first : second;
+    childPoints += count * perChild;
+    breakdown.push({ label: `ילדים: ${band.label} (×${count})`, points: count * perChild });
+  }
 
   if (profile.newImmigrant) breakdown.push({ label: "עולה חדש (אומדן)", points: cp.newImmigrantEstimate });
   if (profile.dischargedSoldier) breakdown.push({ label: "חייל/ת משוחרר/ת (אומדן)", points: cp.dischargedSoldierEstimate });
   if (profile.academicDegree) breakdown.push({ label: "סיום תואר אקדמי (אומדן)", points: cp.academicDegreeEstimate });
 
   const total = breakdown.reduce((s, l) => s + l.points, 0);
-  return { total, breakdown, note: cp.note };
+  return { total, childPoints, breakdown, note: cp.note };
 }

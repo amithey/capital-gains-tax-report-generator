@@ -23,10 +23,6 @@ export const TAX_YEAR_2025: TaxYearConfig = {
     resident: 2.25,
     womanExtra: 0.5,
     singleParent: 1,
-    childBirthYear: 1.5,
-    child1to5: 2.5,
-    child6to17: 1,
-    child18: 0.5,
     newImmigrantEstimate: 1,
     dischargedSoldierEstimate: 1,
     academicDegreeEstimate: 1,
@@ -77,8 +73,8 @@ export const TAX_YEAR_2025: TaxYearConfig = {
     rate: 0.03,
     capitalIncomeExtraRate: 0.02,
     note:
-      "מס יסף 3% מעל 721,560 ₪ (הסף הוקפא ל-2025). מ-2025 נוספים 2% על החלק שמעל הסף שמקורו בהכנסה " +
-      "שאינה מיגיעה אישית (רווחי הון, דיבידנד, שכירות). טעון אימות.",
+      "3% על עודף ההכנסה הכוללת מעל 721,560 ₪ ועוד 2% על עודף ההכנסה ההונית לבדה מעל אותו סף. " +
+      "הוראת ביצוע 5/2025: https://www.gov.il/BlobFolder/policy/inst-05-2025/he/IncomeTax_inst-05-2025.pdf#page=4",
   },
   source: "שיעורי רווח הון: פקודת מס הכנסה ס'91. מדרגות/נק' זיכוי 2025: ארעי — טעון אימות.",
 };

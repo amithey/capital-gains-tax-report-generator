@@ -1,6 +1,5 @@
 "use client";
 
-import { useCallback } from "react";
 import { getTaxYearConfig } from "@/tax-engine";
 import { EligibilityWizard } from "@/ui/EligibilityWizard";
 import { useWizard } from "../wizard-state";
@@ -10,11 +9,6 @@ import { Field } from "../Field";
 export function CreditPointsStep() {
   const { fields, dispatch } = useWizard();
   const monthlyPointValue = getTaxYearConfig(fields.taxYear).creditPointMonthlyValue;
-
-  const handlePoints = useCallback(
-    (p: number) => dispatch({ type: "set", patch: { creditPoints: p.toFixed(2) } }),
-    [dispatch],
-  );
 
   return (
     <div className="space-y-5">
@@ -27,13 +21,14 @@ export function CreditPointsStep() {
       <EligibilityWizard
         taxYear={fields.taxYear}
         monthlyPointValue={monthlyPointValue}
-        onPoints={handlePoints}
+        profile={fields.eligibility}
+        onChange={(eligibility, total) => dispatch({ type: "set", patch: { eligibility, creditPoints: total.toFixed(2) } })}
       />
 
       <div className="max-w-xs">
         <Field
           label="סך נקודות הזיכוי"
-          hint="מחושב אוטומטית מהשאלון. אפשר לעדכן ידנית אם אתם יודעים את המספר המדויק."
+          hint="הערך כאן משמש לחישוב. אפשר לתקן ידנית אחרי מילוי השאלון. שינוי תשובה יחשב מחדש."
           value={fields.creditPoints}
           onChange={(v) => dispatch({ type: "set", patch: { creditPoints: v } })}
         />

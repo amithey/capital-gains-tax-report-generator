@@ -54,6 +54,8 @@ Production build, live exchange API, browser rendering, printed pagination, depl
 
 ## Follow-up: calculation fixes and service coverage (2026-10-29)
 
+Historical snapshot. The storage, household, child-credit and capital surtax behavior described below was superseded on 2026-12-24. See the [current coverage review and sources](REQUIREMENTS-RECHECK-2026-12.md).
+
 - Surtax was double-counted: the top bracket was 50% (47% + 3%) while the 3% surtax was also added separately. The top bracket is now 47%.
 - 2025: the additional 2% on non-exertion income above the surtax threshold is applied, with exertion income filling the threshold first.
 - Credit points and personal credits that exceed tax on bracketed income now offset investment tax and marginal-track rental tax (not the 10% track).
@@ -62,3 +64,11 @@ Production build, live exchange API, browser rendering, printed pagination, depl
 - Wizard fields persist in sessionStorage (survive refresh, cleared with the tab) with a delete-and-restart control; imported investment files are not persisted.
 - The result breakdown lists every bracketed income source, so the shown numbers add up.
 - Still not verified against official sources: 2025 surtax extra rate, credit offset against capital gains, and the simplified pension cap. Still unsupported: separate couple optimization, reservist credit points, settlement credits UI, carried-forward losses.
+
+## Follow-up: household and annual case review (2026-12-24)
+
+- Financial inputs and files live in memory only. Refresh clears the case. Changing years clears amounts and files. Public exchange-rate caching remains separate.
+- A married applicant must identify the partner's income. Separate wage estimates are netted only after calculating each person's tax and withholding. More complex joint cases require review.
+- The 2025 additional surtax tests capital income against its own full threshold. Child points use age, year and parent column. The credit questionnaire's child points do not carry over to investments.
+- Flex activity must cover the selected year. Earlier sales consume FIFO lots, but only current-year sales, dividends and withholding appear in the annual totals.
+- Synthetic browser checks covered a two-salary case, manual credit retention, refresh and mobile layout. Real filings, print pagination and professional validation remain outstanding.

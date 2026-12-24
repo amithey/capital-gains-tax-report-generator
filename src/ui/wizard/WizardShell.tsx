@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeft, ArrowRight, Check, RotateCcw } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { DisclaimerBanner } from "@/ui/Disclaimer";
 import { useWizard } from "./wizard-state";
@@ -21,21 +22,27 @@ export function WizardShell() {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    headingRef.current?.focus();
+    headingRef.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
   }, [currentStep.id]);
 
   const stepIndex = steps.findIndex((s) => s.id === currentStep.id);
   const isFirst = stepIndex === 0;
   const isLast = stepIndex === steps.length - 1;
-  const anyProfile = Object.values(fields.profiles).some(Boolean);
+  const anyProfile = Object.values(fields.profiles).some(Boolean) || fields.filing.benefits === "yes";
   const nextDisabled = currentStep.id === "profile" && !anyProfile;
 
   return (
-    <div className="wizard-layout">
+    <div className="app-width wizard-layout">
       {/* פס התקדמות */}
-      <nav aria-label="שלבי האשף" className="min-w-0 border-b border-zinc-200 pb-4 md:border-b-0 md:border-l md:pl-5 print:hidden">
-        <p className="mb-3 text-xs font-semibold text-zinc-500">שלב {stepIndex + 1} מתוך {steps.length}</p>
-        <ol className="grid grid-cols-2 gap-1 md:grid-cols-1">
+      <nav aria-label="שלבי האשף" className="min-w-0 print:hidden">
+        <div className="flex items-center gap-3">
+          <p className="text-sm font-semibold text-teal-800">שלב {stepIndex + 1} מתוך {steps.length}</p>
+          <div aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-teal-900/10 md:hidden">
+            <div className="h-full bg-teal-700" style={{ width: `${100 * (stepIndex + 1) / steps.length}%` }} />
+          </div>
+        </div>
+        <ol className="mt-3 hidden md:block">
           {steps.map((s, i) => {
             const state = i < stepIndex ? "done" : i === stepIndex ? "current" : "todo";
             return (
@@ -47,7 +54,7 @@ export function WizardShell() {
                   aria-current={state === "current" ? "step" : undefined}
                   className="step-link"
                 >
-                  <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-current text-xs tabular-nums">{i + 1}</span>
+                  <span aria-hidden className="step-number">{state === "done" ? <Check size={17} /> : i + 1}</span>
                   <span>{s.title}</span>
                 </button>
               </li>
@@ -57,8 +64,8 @@ export function WizardShell() {
       </nav>
 
       <div className="wizard-content">
-      <h2 ref={headingRef} tabIndex={-1} className="text-xl font-bold outline-none print:hidden">
-        {currentStep.title}
+      <h2 ref={headingRef} tabIndex={-1} className="text-2xl font-extrabold text-teal-950 outline-none sm:text-3xl print:hidden">
+        {isFirst ? "אילו הכנסות היו לכם?" : currentStep.title}
       </h2>
 
       {/* תוכן הצעד */}
@@ -77,9 +84,9 @@ export function WizardShell() {
           type="button"
           onClick={back}
           disabled={isFirst}
-          className="rounded-md border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50 disabled:invisible"
+          className="flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium hover:bg-white disabled:invisible"
         >
-          → הקודם
+          <ArrowRight size={18} aria-hidden /> הקודם
         </button>
         {!isLast && (
           <button
@@ -88,26 +95,21 @@ export function WizardShell() {
             disabled={nextDisabled}
             className="primary-action"
           >
-            {currentStep.id === "profile" ? "מתחילים ←" : "הבא ←"}
+            {currentStep.id === "filing" ? "לתוצאה ולמסמכים" : "המשך"} <ArrowLeft size={19} aria-hidden />
           </button>
         )}
       </div>
 
-      <div className="space-y-3 print:hidden">
+      <footer className="space-y-2 print:hidden">
         <DisclaimerBanner />
-        <p className="text-xs text-zinc-600">
-          הנתונים נשמרים רק בלשונית הזו בדפדפן ולא נשלחים לשרת.{" "}
-          <button
-            type="button"
-            className="text-rose-700 underline"
-            onClick={() => {
-              if (window.confirm("למחוק את כל הנתונים שהוזנו ולהתחיל מחדש?")) reset();
-            }}
-          >
-            מחיקת הנתונים והתחלה מחדש
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
+          <p>רענון הדף או סגירתו ימחקו את נתוני התיק.</p>
+          <button type="button" className="flex items-center gap-1 hover:text-rose-800 hover:underline"
+            onClick={() => { if (window.confirm("למחוק את כל הנתונים שהוזנו ולהתחיל מחדש?")) reset(); }}>
+            <RotateCcw size={15} aria-hidden />איפוס התיק
           </button>
-        </p>
-      </div>
+        </div>
+      </footer>
       </div>
     </div>
   );

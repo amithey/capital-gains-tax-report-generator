@@ -54,11 +54,6 @@ export interface CreditPointsConfig {
   readonly womanExtra: number;
   /** תוספת להורה במשפחה חד-הורית (אומדן). */
   readonly singleParent: number;
-  /** נקודות לילד לפי שכבת גיל (לכל הורה, פישוט). */
-  readonly childBirthYear: number;
-  readonly child1to5: number;
-  readonly child6to17: number;
-  readonly child18: number;
   /** אומדן תוספת לעולה חדש (בתקופת הזכאות) — מפושט. */
   readonly newImmigrantEstimate: number;
   /** אומדן תוספת לחייל/שירות לאומי משוחרר (בתקופת הזכאות) — מפושט. */
@@ -113,7 +108,7 @@ export interface SurtaxConfig {
   readonly thresholdIls: number;
   /** שיעור מס היסף על החלק שמעל הסף. */
   readonly rate: number;
-  /** תוספת על החלק שמעל הסף שמקורו בהכנסה שאינה מיגיעה אישית (מ-2025). */
+  /** תוספת על עודף ההכנסה ההונית לבדה מעל הסף (מ-2025). */
   readonly capitalIncomeExtraRate: number;
   readonly note: string;
 }

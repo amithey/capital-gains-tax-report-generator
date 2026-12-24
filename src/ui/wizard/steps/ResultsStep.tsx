@@ -1,5 +1,6 @@
 "use client";
 import { useMemo } from "react";
+import { HouseholdSummary } from "../HouseholdSummary";
 import { RefundView } from "@/ui/RefundView";
 import { useWizard } from "../wizard-state";
 import { FormsChecklist } from "../FormsChecklist";
@@ -8,10 +9,14 @@ import { prepareFiling } from "../prepare-filing";
 
 export function ResultsStep() {
   const { fields, imported, flexResult, steps, dispatch } = useWizard();
-  const { issues, result, guide } = useMemo(() => prepareFiling(fields, imported, flexResult), [fields, imported, flexResult]);
+  const { issues, result, household, guide } = useMemo(() => prepareFiling(fields, imported, flexResult), [fields, imported, flexResult]);
   return <>
     <div className="space-y-6 print:hidden">
-      {result ? <RefundView result={result} /> : <section className="space-y-3" aria-labelledby="incomplete-title">
+      {result && household ? <>
+        <HouseholdSummary result={result} household={household} />
+        <details><summary className="cursor-pointer font-semibold">פירוט החישוב למגיש/ה</summary><RefundView result={result} /></details>
+        <details><summary className="cursor-pointer font-semibold">פירוט החישוב לבן או לבת הזוג</summary><RefundView result={household.partner} /></details>
+      </> : result ? <RefundView result={result} /> : <section className="space-y-3" aria-labelledby="incomplete-title">
         <h2 id="incomplete-title" className="text-xl font-bold">לפני שנציג אומדן כולל</h2>
         <p className="text-sm">חסרים נתונים או שיש בתיק מקרה שעדיין לא נתמך בחישוב. אפשר להכין רשימת מסמכים, אבל לא לקבוע כרגע כמה החזר צפוי.</p>
         <ul className="space-y-3">{issues.map((issue) => <li key={issue.field} className="border-b border-slate-200 pb-3 text-sm">
@@ -32,6 +37,6 @@ export function ResultsStep() {
       </>}
       <p className="text-xs">אינו מהווה ייעוץ מס; יש לאמת מול רואה חשבון.</p>
     </div>
-    {guide ? <PrintableSummary result={result} guide={guide} issues={issues.map((issue) => issue.message)} /> : <p className="hidden print:block">לא ניתן להפיק תיק לשנת מס שאינה נתמכת. אינו מהווה ייעוץ מס; יש לאמת מול רואה חשבון.</p>}
+    {guide ? <PrintableSummary household={household} result={result} guide={guide} issues={issues.map((issue) => issue.message)} /> : <p className="hidden print:block">לא ניתן להפיק תיק לשנת מס שאינה נתמכת. אינו מהווה ייעוץ מס; יש לאמת מול רואה חשבון.</p>}
   </>;
 }

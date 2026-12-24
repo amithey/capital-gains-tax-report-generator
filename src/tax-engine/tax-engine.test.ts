@@ -126,6 +126,24 @@ describe("computeDividends — זיכוי מס זר", () => {
 });
 
 describe("computeAnnualReturn — איחוד הכנסות השקעה", () => {
+  it("uses prior sales for FIFO but includes only this year's proceeds and cash flows", () => {
+    const result = computeAnnualReturn({
+      taxYear: 2025, rates: RATES,
+      trades: [
+        buy("A", "ILS", "2023-01-01", 2, 10, 0),
+        buy("A", "ILS", "2024-01-01", 2, 20, 0),
+        sell("A", "ILS", "2024-02-01", 2, 70, 0),
+        sell("A", "ILS", "2025-01-01", 1, 40, 0),
+        sell("A", "ILS", "2026-01-01", 1, 50, 0),
+      ],
+      dividends: [2024, 2025, 2026].map((year) => ({ date: `${year}-01-01`, symbol: "A", grossAmount: 100, currency: "ILS" })),
+      withholdings: [2024, 2025, 2026].map((year) => ({ date: `${year}-01-01`, symbol: "A", amount: 10, currency: "ILS" })),
+    });
+    expect(result.capitalGains.lines).toHaveLength(1);
+    expect(result.capitalGains.netGainIls).toBe(20);
+    expect(result.dividends.grossDividendIls).toBe(100);
+    expect(result.dividends.foreignTaxWithheldIls).toBe(10);
+  });
   const trades: RawTrade[] = [
     buy("AAPL", "USD", "2024-02-15", 100, 150, 1),
     buy("AAPL", "USD", "2024-04-10", 50, 170, 1),

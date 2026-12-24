@@ -37,11 +37,14 @@ export function computeAnnualReturn(input: AnnualReturnInput): AnnualTaxResult {
     ? config.capitalGains.substantialShareholderRate
     : config.capitalGains.individualRate;
 
-  const cgOptions: CapitalGainsOptions = input.lotMatchingMethod
-    ? { method: input.lotMatchingMethod }
-    : {};
+  const cgOptions: CapitalGainsOptions = {
+    taxYear: input.taxYear,
+    ...(input.lotMatchingMethod ? { method: input.lotMatchingMethod } : {}),
+  };
   const capitalGains = computeCapitalGains(input.trades, input.rates, cgOptions);
-  const dividends = computeDividends(input.dividends, input.withholdings, input.rates);
+  // להבדיל ממלאי ניירות, תקבולים וניכויים שייכים לשנה שבה נרשמו.
+  const inYear = ({ date }: { date: string }) => date.startsWith(`${input.taxYear}-`);
+  const dividends = computeDividends(input.dividends.filter(inYear), input.withholdings.filter(inYear), input.rates);
 
   // מס רווח הון: רק על רווח נטו חיובי.
   const capitalGainsTaxIls = Math.max(0, capitalGains.netGainIls) * rate;

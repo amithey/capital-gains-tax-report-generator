@@ -85,6 +85,8 @@ export interface RefundInput {
   readonly employers: readonly EmployerIncome[];
   /** סך נקודות הזיכוי של היחיד (לא סכום בין מעסיקים). */
   readonly creditPoints: number;
+  /** חלק מסך הנקודות שמוגבל להכנסה מיגיעה אישית. */
+  readonly earnedIncomeOnlyPoints?: number;
   readonly credits?: SalaryCreditsInput;
   readonly investment?: InvestmentTaxInput;
   /** תוצאת מנוע העצמאים (computeSelfEmployed). */
@@ -127,7 +129,7 @@ export interface RefundResult {
   readonly rentalChosenTrack?: RentalTrackId;
   readonly rentalTaxLiabilityIls: number;
   readonly rentalTaxPaidIls: number;
-  /** מס יסף (3% מעל הסף). */
+  /** סך המס הנוסף על ההכנסה הכוללת ועל הכנסה הונית. */
   readonly surtaxIls: number;
   readonly totalLiabilityIls: number;
   readonly totalWithheldIls: number;
@@ -222,7 +224,10 @@ export function computeRefund(input: RefundInput): RefundResult {
   const salaryTaxLiabilityIls = Math.max(0, salaryGrossTaxIls - personalCreditsIls);
   // יתרת זיכויים שלא נוצלה מול המדרגות מקוזזת מול מס ההשקעות (מקור נפוץ להחזר לגמלאים/משקיעים
   // בלי משכורת גבוהה). טעון אימות רו"ח.
-  let unusedCreditsIls = Math.max(0, personalCreditsIls - salaryGrossTaxIls);
+  // נקודות ילדים מוגבלות למס על יגיעה אישית. אין להעביר יתרה שלהן להשקעות.
+  // מקור: מדריך רשות המסים "דע זכויותיך" לשנת 2025, עמ' 67.
+  const restricted = creditPointsValue(Math.min(input.creditPoints, input.earnedIncomeOnlyPoints ?? 0), config.creditPointMonthlyValue);
+  let unusedCreditsIls = Math.max(0, personalCreditsIls - Math.max(salaryGrossTaxIls, restricted));
 
   const inv = input.investment;
   const investmentTaxBeforeCreditsIls = inv ? inv.capitalGainsTaxDueIls + inv.dividendTaxDueIls : 0;
@@ -265,12 +270,11 @@ export function computeRefund(input: RefundInput): RefundResult {
   }
 
   // מס יסף: 3% על ההכנסה החייבת הכוללת מעל הסף (כולל רווחי הון ושכ"ד חייב).
-  // מ-2025 נוספים 2% על החלק שמעל הסף שמקורו בהכנסה שאינה מיגיעה אישית; ההכנסה מיגיעה
-  // אישית "ממלאת" את הסף קודם.
-  const surtaxBaseIls =
-    bracketedIncomeIls + rentalTaxableForSurtax + (inv?.taxableIncomeIls ?? 0);
+  // ס' 121ב, הוראת ביצוע 5/2025 עמ' 4: להכנסה הונית סף עצמאי. שכר לא מנצל אותו.
+  const capitalIncomeIls = rentalTaxableForSurtax + (inv?.taxableIncomeIls ?? 0);
+  const surtaxBaseIls = bracketedIncomeIls + capitalIncomeIls;
   const threshold = config.surtax.thresholdIls;
-  const passiveAboveThresholdIls = Math.max(0, surtaxBaseIls - Math.max(threshold, bracketedIncomeIls));
+  const passiveAboveThresholdIls = Math.max(0, capitalIncomeIls - threshold);
   const surtaxIls =
     Math.max(0, surtaxBaseIls - threshold) * config.surtax.rate +
     passiveAboveThresholdIls * config.surtax.capitalIncomeExtraRate;
@@ -279,7 +283,7 @@ export function computeRefund(input: RefundInput): RefundResult {
       `הכנסתך החייבת הכוללת עוברת את סף מס היסף (${threshold.toLocaleString()} ₪) — ` +
         `נוסף מס יסף של ${config.surtax.rate * 100}% על החלק שמעל` +
         (passiveAboveThresholdIls > 0 && config.surtax.capitalIncomeExtraRate > 0
-          ? `, ועוד ${config.surtax.capitalIncomeExtraRate * 100}% על החלק שמקורו בהכנסה פסיבית.`
+          ? `, ועוד ${config.surtax.capitalIncomeExtraRate * 100}% על הכנסה הונית שעברה לבדה את הסף.`
           : "."),
     );
   }

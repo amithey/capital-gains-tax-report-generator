@@ -18,6 +18,7 @@ import type { CapitalGainsResult, DisposalLine, LotMatchingMethod } from "./type
 
 export interface CapitalGainsOptions {
   readonly method?: LotMatchingMethod;
+  readonly taxYear?: number;
 }
 
 interface GroupState {
@@ -49,6 +50,7 @@ export function computeCapitalGains(
   // קיבוץ לפי נייר+מטבע, ומיון כרונולוגי בתוך כל קבוצה.
   const grouped = new Map<string, RawTrade[]>();
   for (const trade of trades) {
+    if (options.taxYear !== undefined && Number(trade.date.slice(0, 4)) > options.taxYear) continue;
     const key = groupKey(trade);
     const list = grouped.get(key);
     if (list === undefined) grouped.set(key, [trade]);
@@ -80,17 +82,19 @@ export function computeCapitalGains(
           );
         }
       } else {
-        const sellRate = resolveRate(rates, trade.currency, trade.date);
-        // תמורה נטו במטבע = תמורה ברוטו − עמלה; מומרת לשקל בשער יום המכירה.
-        const netProceedsCur = trade.proceeds - trade.commission;
-        const proceedsIlsPerUnit = (netProceedsCur * sellRate.rate) / trade.quantity;
-
+        // מימוש קודם מקטין מלאי גם אם התמורה שלו אינה חלק מהדוח הנוכחי.
         const { chunks, unmatchedQuantity } = matchLots(state.lots, trade.quantity, method);
         if (unmatchedQuantity > 0) {
           warnings.push(
             `מכירת ${trade.symbol} בתאריך ${trade.date}: ${unmatchedQuantity} יחידות ללא קנייה תואמת (חוסר נתונים?) — לא חושב עבורן רווח/הפסד.`,
           );
         }
+        if (options.taxYear !== undefined && Number(trade.date.slice(0, 4)) !== options.taxYear) continue;
+        const sellRate = resolveRate(rates, trade.currency, trade.date);
+        // תמורה נטו במטבע = תמורה ברוטו − עמלה; מומרת לשקל בשער יום המכירה.
+        const netProceedsCur = trade.proceeds - trade.commission;
+        const proceedsIlsPerUnit = (netProceedsCur * sellRate.rate) / trade.quantity;
+
         if (sellRate.fellBack) {
           warnings.push(
             `שער יום המכירה ל-${trade.symbol} בתאריך ${trade.date} לא פורסם; נעשה שימוש בשער מ-${sellRate.usedDate}.`,

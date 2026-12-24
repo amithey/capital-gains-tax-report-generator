@@ -32,16 +32,10 @@ export function dateRange(activity: ParsedActivity): { start: string; end: strin
   return { start: start.toISOString().slice(0, 10), end: max };
 }
 
-/** שנת המס הנגזרת מהפעילות — שנת המכירות הנפוצה ביותר (ברירת מחדל לבורר השנה). */
-export function inferTaxYear(activity: ParsedActivity): number | null {
-  const years = activity.trades.filter((t) => t.side === "SELL").map((t) => Number(t.date.slice(0, 4)));
-  if (years.length === 0) {
-    const any = allDates(activity)[0];
-    return any ? Number(any.slice(0, 4)) : null;
-  }
-  const counts = new Map<number, number>();
-  for (const y of years) counts.set(y, (counts.get(y) ?? 0) + 1);
-  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+/** קובץ עם היסטוריית רכישות בלבד אינו ראיה לכך שלא היו הכנסות בשנת התיק. */
+export function hasActivityInYear(activity: ParsedActivity, year: number): boolean {
+  const inYear = ({ date }: { date: string }) => date.startsWith(`${year}-`);
+  return activity.trades.some(inYear) || activity.dividends.some(inYear) || activity.withholdings.some(inYear);
 }
 
 export interface ComputeOptions {

@@ -23,10 +23,38 @@ describe("annual filing preparation boundary", () => {
     expect(prepared.guide).not.toBeNull();
     expect(prepared.issues.some((issue) => issue.step === "filing")).toBe(true);
   });
-  it("married users still get an estimate (separate calculation)", () => {
-    const prepared = prepareFiling({ ...fields, filing: { ...filing, spouse: "yes" } }, null, null);
-    expect(prepared.result).not.toBeNull();
+  const married: WizardFields = { ...fields, filing: { ...filing, spouse: "yes" },
+    partner: { ...initialFields.partner, mode: "salary", income: "100000", withheld: "0", creditPoints: "2.25" } };
+  it.each(["unknown", "other"] as const)("requires review of %s spouse income", (mode) => {
+    const prepared = prepareFiling({ ...married, partner: { ...married.partner, mode } }, null, null);
+    expect(prepared.result).toBeNull();
+    expect(prepared.guide?.route).toBe("review");
     expect(prepared.guide?.items.some((item) => item.formId === "בן/בת זוג")).toBe(true);
+  });
+  it("nets a partner debt against a refund using separate brackets and credits", () => {
+    const prepared = prepareFiling(married, null, null);
+    expect(prepared.result?.refundIls).toBeCloseTo(5898.8);
+    expect(prepared.household?.partner.refundIls).toBeCloseTo(-4101.2);
+    expect(prepared.household?.balance).toBeCloseTo(1797.6);
+    const extra = prepareFiling({ ...married, partner: { ...married.partner, creditPoints: "10" } }, null, null);
+    expect(extra.household?.balance).toBeCloseTo(5898.8);
+  });
+  it.each([{ income: "0" }, { withheld: "" }, { creditPoints: "" }, { donations: "bad" }])("rejects incomplete or inconsistent partner data %o", (patch) => {
+    expect(prepareFiling({ ...married, partner: { ...married.partner, ...patch } }, null, null).result).toBeNull();
+  });
+  it("ignores inactive partner inputs and accepts confirmed no income", () => {
+    for (const sample of [{ ...married, filing }, { ...married, partner: { ...married.partner, mode: "none" as const } }]) {
+      const prepared = prepareFiling(sample, null, null);
+      expect(prepared.household).toBeNull();
+      expect(prepared.result?.refundIls).toBeCloseTo(5898.8);
+    }
+  });
+  it("accepts taxable benefits as the only source", () => {
+    const prepared = prepareFiling({ ...initialFields, filing: { ...filing, benefits: "yes" }, otherIncome: "100000", otherWithheld: "10000" }, null, null);
+    expect(prepared.result?.refundIls).toBeCloseTo(5898.8);
+  });
+  it("flags surtax for route review even when users do not know of a filing duty", () => {
+    expect(prepareFiling({ ...fields, employers: [{ name: "", income: "900000", withheld: "0" }] }, null, null).guide?.route).toBe("review");
   });
   it("benefits block until their amounts are entered, then join the brackets", () => {
     const withBenefits = { ...fields, filing: { ...filing, benefits: "yes" as const } };

@@ -21,15 +21,11 @@ export const TAX_YEAR_2024: TaxYearConfig = {
     resident: 2.25,
     womanExtra: 0.5,
     singleParent: 1,
-    childBirthYear: 1.5,
-    child1to5: 2.5,
-    child6to17: 1,
-    child18: 0.5,
     newImmigrantEstimate: 1,
     dischargedSoldierEstimate: 1,
     academicDegreeEstimate: 1,
     note:
-      "אומדן נק\"ז: תושב 2.25, אישה +0.5, הורה יחיד +1, ילדים לפי גיל (שנת לידה 1.5; 1-5: 2.5; 6-17: 1; גיל 18: 0.5) לכל הורה. " +
+      "נקודות הילדים מחושבות לפי גיל בשנת המס ומעמד ההורה, ללא דחיית נקודה משנת הלידה. " +
       "עולה/חייל משוחרר/תואר — אומדן מפושט. הכללים המלאים מורכבים ותלויי-שנה — טעון אימות רו\"ח.",
   },
   marginalBrackets: [

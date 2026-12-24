@@ -1,4 +1,5 @@
 import { supportedTaxYears, type AnnualTaxResult } from "@/tax-engine";
+import { hasActivityInYear } from "@/ui/compute-report";
 import type { ImportResult } from "@/ui/import-file";
 import type { StepId, WizardFields } from "./wizard-state";
 
@@ -29,7 +30,7 @@ export function validateCase(fields: WizardFields, imported: ImportResult | null
     }
   };
   if (!supportedTaxYears().includes(fields.taxYear)) add("taxYear", "profile", "בחרו שנת מס נתמכת.");
-  if (!Object.values(fields.profiles).some(Boolean)) add("profiles", "profile", "בחרו לפחות מקור הכנסה אחד. תחום שלא נבחר לא ייכלל בחישוב.");
+  if (!Object.values(fields.profiles).some(Boolean) && fields.filing.benefits !== "yes") add("profiles", "profile", "בחרו לפחות מקור הכנסה אחד. תחום שלא נבחר לא ייכלל בחישוב.");
   check("creditPoints", fields.creditPoints, "נקודות זיכוי", "creditPoints");
   if (fields.profiles.employee) {
     if (!fields.employers.length) add("employers", "employee", "הוסיפו את נתוני המעסיקים מטופסי 106.");
@@ -44,6 +45,23 @@ export function validateCase(fields: WizardFields, imported: ImportResult | null
   if (fields.filing.benefits === "yes") {
     check("otherIncome", fields.otherIncome, "קצבאות וביטוח לאומי - סכום חייב", "filing");
     check("otherWithheld", fields.otherWithheld, "קצבאות וביטוח לאומי - מס שנוכה", "filing");
+  }
+  if (fields.filing.spouse === "yes") {
+    const partner = fields.partner;
+    if (partner.mode === "unknown") add("partner.mode", "filing", "צריך לציין אילו הכנסות היו לבן או לבת הזוג, גם אם לא הייתה הכנסה.");
+    if (partner.mode === "other" || fields.profiles.investor || fields.profiles.landlord || fields.profiles.selfEmployed) {
+      add("partner.review", "filing", "בתיק זוגי עם עסק, השקעות, שכירות או מקור הכנסה משותף צריך לבדוק את ייחוס ההכנסות ואת הזכאות לחישוב נפרד.");
+    }
+    if (partner.mode === "salary") {
+      check("partner.income", partner.income, "שכר חייב של בן או בת הזוג", "filing");
+      check("partner.withheld", partner.withheld, "מס שנוכה לבן או לבת הזוג", "filing");
+      check("partner.creditPoints", partner.creditPoints, "נקודות זיכוי של בן או בת הזוג", "filing");
+      const income = parseNumericEntry(partner.income);
+      if (income.status === "entered" && income.value === 0) add("partner.zero", "filing", "בשכר בן או בת הזוג הזינו הכנסה חייבת חיובית או בדקו את סוג ההכנסה.");
+      for (const [key, label] of [["pension", "הפקדות עובד"], ["life", "ביטוח חיים"], ["donations", "תרומות"]] as const) {
+        check(`partner.${key}`, partner[key], `${label} של בן או בת הזוג`, "filing", false);
+      }
+    }
   }
   if (fields.profiles.selfEmployed) {
     check("seRevenue", fields.seRevenue, "הכנסה מעסק", "selfEmployed");
@@ -68,6 +86,8 @@ export function validateCase(fields: WizardFields, imported: ImportResult | null
       if (imported.form.taxYear !== fields.taxYear) add("investmentYear", "investor", `דוח ההשקעות הוא לשנת ${imported.form.taxYear}, אך התיק לשנת ${fields.taxYear}. יש להתאים את השנה או את הדוח.`);
       if (imported.form.warnings.length) add("investmentWarnings", "investor", "דוח ההשקעות כולל אזהרות חילוץ. נדרש אימות הנתונים לפני חישוב מאוחד.");
     } else {
+      if (!hasActivityInYear(imported.activity, fields.taxYear)) add("investmentPeriod", "investor", "אין פעילות בדוח הברוקר לשנת התיק. בדקו את השנה ואת הדוח.");
+      if (imported.activity.warnings.length) add("importWarnings", "investor", "בדוח הברוקר יש אזהרות קריאה שיש לבדוק לפני חישוב מאוחד.");
       if (!flex) add("investmentCalculation", "investor", "יש להשלים את חישוב דוח הברוקר הזר, כולל שערי החליפין.");
       else {
         if (flex.taxYear !== fields.taxYear) add("investmentYear", "investor", "תוצאת הברוקר הזר שייכת לשנה אחרת. חשבו מחדש לשנת התיק.");

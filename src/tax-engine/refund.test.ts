@@ -265,6 +265,14 @@ describe("computeRefund — כל הפרופילים יחד", () => {
 });
 
 describe("computeRefund — מס יסף ותקרות זיכוי", () => {
+  it("does not carry child points over to capital income", () => {
+    const result = computeRefund({
+      taxYear: 2025, employers: [], creditPoints: 6.75, earnedIncomeOnlyPoints: 4.5,
+      investment: { capitalGainsTaxDueIls: 25000, capitalGainsTaxWithheldIls: 25000,
+        dividendTaxDueIls: 0, dividendTaxWithheldIls: 0, taxableIncomeIls: 100000 },
+    });
+    expect(result.creditsAppliedToInvestmentIls).toBeCloseTo(2.25 * 242 * 12);
+  });
   it("מס היסף אינו נספר פעמיים מעל הסף (47% במדרגות + 3% בנפרד)", () => {
     const r = computeRefund({ taxYear: 2024, employers: [{ taxableIncomeIls: 821560, taxWithheldIls: 0 }], creditPoints: 0 });
     const upToThreshold = incomeTaxOnBrackets(721560, brackets2024);
@@ -272,7 +280,7 @@ describe("computeRefund — מס יסף ותקרות זיכוי", () => {
     expect(r.surtaxIls).toBeCloseTo(3000, 2);
   });
 
-  it("2025: תוספת 2% על הכנסה פסיבית שמעל הסף, אחרי הכנסה מיגיעה אישית", () => {
+  it("2025: שכר אינו מקטין את הסף הנפרד להכנסות הוניות", () => {
     const investment = {
       capitalGainsTaxDueIls: 50000,
       capitalGainsTaxWithheldIls: 50000,
@@ -281,9 +289,15 @@ describe("computeRefund — מס יסף ותקרות זיכוי", () => {
       taxableIncomeIls: 200000,
     };
     const employers = [{ taxableIncomeIls: 621560, taxWithheldIls: 0 }];
-    // בסיס 821,560 → 100,000 מעל הסף, כולו מהשקעות.
+    // רק ההכנסה הכוללת עברה את הסף.
     const r2025 = computeRefund({ taxYear: 2025, employers, creditPoints: 0, investment });
-    expect(r2025.surtaxIls).toBeCloseTo(100000 * 0.05, 2);
+    expect(r2025.surtaxIls).toBeCloseTo(100000 * 0.03, 2);
+    const capital = (taxYear: number, taxableIncomeIls: number) => computeRefund({
+      taxYear, employers, creditPoints: 0, investment: { ...investment, taxableIncomeIls },
+    }).surtaxIls;
+    expect(capital(2025, 721560)).toBeCloseTo(621560 * 0.03, 2);
+    expect(capital(2025, 821560)).toBeCloseTo(721560 * 0.03 + 100000 * 0.02, 2);
+    expect(capital(2024, 821560)).toBeCloseTo(721560 * 0.03, 2);
     const r2024 = computeRefund({ taxYear: 2024, employers, creditPoints: 0, investment });
     expect(r2024.surtaxIls).toBeCloseTo(100000 * 0.03, 2);
   });
