@@ -12,7 +12,7 @@ import { Field } from "../Field";
 export function EmployeeStep() {
   const { fields, dispatch } = useWizard();
 
-  const imported = fields.employers.some(e => e.sourceId);
+  const imported = fields.employers.some(e => e.sourceId) || fields.certificates.some(e => e.kind === "employeeDeposit" || e.kind === "donation");
   function updateEmployer(i: number, patch: Partial<EmployerRow>): void {
     dispatch({
       type: "set",
@@ -82,7 +82,7 @@ export function EmployeeStep() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        {imported && <p className="text-sm font-medium text-teal-900 md:col-span-3">סכומים נוספים בלבד. אל תזינו כאן שוב הפקדות ותרומות שמופיעות בשורות המעסיקים.</p>}
+        {imported && <p className="text-sm font-medium text-teal-900 md:col-span-3">סכומים נוספים בלבד. אל תזינו כאן שוב הפקדות ותרומות שנקלטו באישורים ובשורות המעסיקים.</p>}
         <Field
           label="הפקדות לפנסיה (עובד)"
           hint="שדה 045/086 — זיכוי 45א"

@@ -99,7 +99,7 @@ export function SelfEmployedStep() {
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <Field
             label="הפקדות לפנסיה (עצמאי)"
-            hint={`ניכוי עד ${Math.round(config.selfEmployed.pensionDeductionRate * 100)}% + זיכוי ${Math.round(config.selfEmployed.pensionCreditRate * 100)}% — מתוך האישור השנתי מקרן הפנסיה`}
+            hint={`ניכוי עד ${Math.round(config.selfEmployed.pensionDeductionRate * 100)}% + זיכוי ${Math.round(config.selfEmployed.pensionCreditRate * 100)}% — רק סכומים שלא נקלטו באישור שהעליתם`}
             value={fields.sePensionDeposit}
             onChange={(v) => dispatch({ type: "set", patch: { sePensionDeposit: v } })}
           />

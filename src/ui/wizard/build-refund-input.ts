@@ -1,3 +1,4 @@
+import { total } from "./certificate-input";
 import {
   computeFrom867,
   computeCreditPoints,
@@ -43,7 +44,7 @@ export function selfEmployedFromFields(fields: WizardFields): SelfEmployedResult
         amountIls: num(e.amount),
         ...(e.businessUsePercent.trim() !== "" ? { businessUsePercent: num(e.businessUsePercent) } : {}),
       })),
-    ...(fields.sePensionDeposit.trim() ? { pensionDepositIls: num(fields.sePensionDeposit) } : {}),
+    pensionDepositIls: num(fields.sePensionDeposit) + total(fields, "businessDeposit"),
     ...(fields.seStudyFund.trim() ? { studyFundDepositIls: num(fields.seStudyFund) } : {}),
     ...(fields.seNationalInsurance.trim()
       ? { nationalInsurancePaidIls: num(fields.seNationalInsurance) }
@@ -125,15 +126,15 @@ export function buildRefundInput(
     creditPoints: num(fields.creditPoints),
     earnedIncomeOnlyPoints: computeCreditPoints(fields.taxYear, fields.eligibility).childPoints,
     credits: fields.profiles.employee ? {
-      pensionEmployeeIls: annual("pension"),
+      pensionEmployeeIls: annual("pension") + total(fields, "employeeDeposit"),
       lifeInsuranceIls: annual("life"),
-      donationsIls: annual("donations"),
-    } : {},
+      donationsIls: annual("donations") + total(fields, "donation"),
+    } : total(fields, "donation") ? { donationsIls: total(fields, "donation") } : {},
     ...(investment ? { investment: investment.input } : {}),
     ...(selfEmployed ? { selfEmployed } : {}),
     ...(rental ? { rental } : {}),
     ...(fields.filing.benefits === "yes"
-      ? { otherIncome: { taxableIls: num(fields.otherIncome), withheldIls: num(fields.otherWithheld) } }
+      ? { otherIncome: { taxableIls: num(fields.otherIncome) + total(fields, "benefits"), withheldIls: num(fields.otherWithheld) + total(fields, "benefits", "withheld") } }
       : {}),
   };
 }

@@ -26,7 +26,7 @@ export interface Form106 {
 
 export class Form106Error extends Error {}
 
-function rowsOf(items: readonly TextItem[]) {
+export function rowsOf(items: readonly TextItem[]) {
   const rows: TextItem[][] = [];
   const sorted = [...items].sort((a, b) => a.page - b.page || a.y - b.y);
   for (const item of sorted) {

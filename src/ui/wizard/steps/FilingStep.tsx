@@ -1,4 +1,6 @@
 "use client";
+import { total } from "../certificate-input";
+import { isIncome } from "@/parsers/certificates";
 import { filingQuestions } from "@/report/filing-profile";
 import { useWizard, type PartnerFields } from "../wizard-state";
 import { Field } from "../Field";
@@ -52,6 +54,7 @@ export function FilingStep() {
         }}><option value="unknown">לא בטוח / טרם נבדק</option><option value="yes">כן</option><option value="no">לא</option></select>
         {q.key === "spouse" && fields.filing.spouse === "yes" && <PartnerIncome />}
         {q.key === "benefits" && fields.filing.benefits === "yes" && <div className="grid gap-3 rounded-lg border border-slate-100 bg-slate-50 p-3 sm:col-span-2 md:grid-cols-2">
+          {fields.certificates.some(row => isIncome(row.kind)) && <p className="text-sm font-medium md:col-span-2">מהאישורים נקלטו {total(fields, "benefits")} ₪ הכנסה חייבת ו־{total(fields, "benefits", "withheld")} ₪ מס שנוכה. הזינו כאן רק סכומים נוספים, או השאירו את שני השדות ריקים.</p>}
           <Field label="סכום חייב במס מקצבאות וביטוח לאומי" hint="סך כל האישורים השנתיים (ביטוח לאומי, קרן פנסיה). בלי תשלומים שכבר כלולים ב-106 של המעסיק, כמו מילואים ששולמו דרכו." value={fields.otherIncome} onChange={(v) => dispatch({ type: "set", patch: { otherIncome: v } })} />
           <Field label="מס הכנסה שנוכה מהם" hint="לפי אותם אישורים. אם לא נוכה מס, הזינו 0." value={fields.otherWithheld} onChange={(v) => dispatch({ type: "set", patch: { otherWithheld: v } })} />
         </div>}

@@ -1,16 +1,16 @@
 import type { Worker } from "tesseract.js";
 import { extractTextItems } from "../pdf/extract-pdf";
 import type { TextItem } from "../pdf/text-items";
-import { Form106Error, parse106 } from "./parse-106";
+import { Form106Error } from "../form-106/parse-106";
 
 const MAX_PAGES = 6;
 const MAX_BYTES = 15 * 1024 * 1024;
 
-export async function read106(file: File, signal: AbortSignal, status: (text: string) => void) {
+export async function readDocument(file: File, signal: AbortSignal, status: (text: string) => void) {
   if (file.size > MAX_BYTES) throw new Form106Error("הקובץ גדול מ־15MB. בחרו קובץ קטן יותר.");
   const pdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf";
   if (!pdf && !["image/png", "image/jpeg"].includes(file.type)) {
-    throw new Form106Error("בחרו PDF, צילום JPG או תמונת PNG של טופס 106.");
+    throw new Form106Error("בחרו PDF, צילום JPG או תמונת PNG של האישור.");
   }
 
   let worker: Worker | undefined;
@@ -89,12 +89,11 @@ export async function read106(file: File, signal: AbortSignal, status: (text: st
       },
     }) : await scanImage(file, scan);
     signal.throwIfAborted();
-    const result = parse106(items);
-    return { ...result, scanned: Boolean(worker) };
+    return { items, scanned: Boolean(worker) };
   } catch (error) {
     if (error instanceof Form106Error) throw error;
     if (error instanceof Error && error.name === "PasswordException") throw new Form106Error("הקובץ מוגן בסיסמה. בחרו עותק לא נעול או הזינו ידנית.");
-    if (error instanceof RangeError && error.message === "page-limit") throw new Form106Error("העלו טופס 106 אחד בכל קובץ, עד שישה עמודים.");
+    if (error instanceof RangeError && error.message === "page-limit") throw new Form106Error("העלו מסמך אחד בכל קובץ, עד שישה עמודים.");
     throw new Form106Error("קריאת הקובץ נכשלה. נסו קובץ ברור אחר או הזינו ידנית.");
   } finally {
     signal.removeEventListener("abort", stop);

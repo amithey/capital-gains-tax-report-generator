@@ -37,6 +37,7 @@ export interface PartnerFields {
 }
 
 export interface WizardFields {
+  certificates: import("@/parsers/certificates").Certificate[];
   partner: PartnerFields;
   filing: FilingProfile;
   profiles: Record<ProfileId, boolean>;
@@ -79,6 +80,7 @@ export interface WizardFields {
 }
 
 export const initialFields: WizardFields = {
+  certificates: [],
   filing: { ...EMPTY_FILING_PROFILE },
   partner: { mode: "unknown", income: "", withheld: "", creditPoints: "", pension: "", life: "", donations: "" },
   profiles: { employee: false, selfEmployed: false, investor: false, landlord: false },

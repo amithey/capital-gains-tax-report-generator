@@ -1,3 +1,4 @@
+import { isIncome, labels } from "@/parsers/certificates";
 import { supportedTaxYears, type AnnualTaxResult } from "@/tax-engine";
 import { hasActivityInYear } from "@/ui/compute-report";
 import type { ImportResult } from "@/ui/import-file";
@@ -45,7 +46,17 @@ export function validateCase(fields: WizardFields, imported: ImportResult | null
   for (const [key, label] of [["pension", "הפקדות עובד לפנסיה"], ["life", "ביטוח חיים"], ["donations", "תרומות"]] as const) {
     if (fields.profiles.employee) check(key, fields[key], label, "employee", false);
   }
-  if (fields.filing.benefits === "yes") {
+  fields.certificates.forEach((row, i) => {
+    check(`certificate.${i}`, row.amount, labels[row.kind], "profile");
+    if (isIncome(row.kind)) check(`tax.${i}`, row.withheld, "מס שנוכה", "profile");
+    if ((isIncome(row.kind) && fields.filing.benefits !== "yes") ||
+        (row.kind === "employeeDeposit" && !fields.profiles.employee) ||
+        (row.kind === "businessDeposit" && !fields.profiles.selfEmployed)) {
+      add(`inactive.${i}`, "profile", `נוסף ${labels[row.kind]}. בחרו את מקור ההכנסה המתאים או הסירו את האישור.`);
+    }
+  });
+  const manualBenefits = fields.otherIncome.trim() || fields.otherWithheld.trim();
+  if (fields.filing.benefits === "yes" && (manualBenefits || !fields.certificates.some(row => isIncome(row.kind)))) {
     check("otherIncome", fields.otherIncome, "קצבאות וביטוח לאומי - סכום חייב", "filing");
     check("otherWithheld", fields.otherWithheld, "קצבאות וביטוח לאומי - מס שנוכה", "filing");
   }
