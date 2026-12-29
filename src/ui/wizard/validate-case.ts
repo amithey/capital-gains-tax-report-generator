@@ -1,3 +1,4 @@
+import { reconcileLosses } from "@/tax-engine/loss-history";
 import { isIncome, labels } from "@/parsers/certificates";
 import { supportedTaxYears } from "@/tax-engine";
 import { hasActivityInYear } from "@/ui/compute-report";
@@ -96,8 +97,16 @@ export function validateCase(fields: WizardFields, accounts: Reports = []): Case
   }
   if (fields.profiles.investor) {
     if (fields.filing.carriedLosses === "yes") {
+      const history = reconcileLosses(fields.lossHistory, fields.taxYear);
+      history.errors.forEach((message, i) => add("history." + i, "filing", message));
+      for (const r of history.rows) {
+        if (r.year !== fields.taxYear - 1) continue;
+        const entry = parseNumericEntry(fields[r.field]);
+        if (entry.status === "entered" && entry.value !== Number(r.amount.replaceAll(",", "")))
+          add("mismatch." + r.field, "filing", "יתרת הפתיחה אינה תואמת לדוח האחרון. הסירו את הדוח לפני הזנה ידנית אחרת.");
+      }
       const balances = [fields.openingDomestic, fields.openingForeign].map(parseNumericEntry);
-      if (balances.some(v => v.status !== "entered") || !balances.some(v => v.status === "entered" && v.value > 0) || !fields.openingVerified) {
+      if (balances.some(v => v.status !== "entered") || (!fields.lossHistory.length && !balances.some(v => v.status === "entered" && v.value > 0)) || !fields.openingVerified) {
         add("opening", "filing", "השלימו יתרות הפסד מועבר בארץ ובחו״ל (0 אם אין באחד מהם) ואשרו את הדיווח הקודם. יתרה שאינה נתמכת דורשת בדיקה.");
       }
     }

@@ -1,3 +1,4 @@
+import { LossHistory } from "./LossHistory";
 import { ils } from "@/ui/format";
 import type { netPortfolio } from "@/tax-engine/portfolio";
 
@@ -6,6 +7,7 @@ export type Portfolio = ReturnType<typeof netPortfolio>;
 export function PortfolioSummary({ data }: { data: Portfolio }) {
   return <section className="my-4 space-y-3 text-sm">
     <h2 className="text-lg font-bold">קיזוז רווחים והפסדים · {data.rows.length} דוחות</h2>
+    <LossHistory />
     <div className="overflow-x-auto">
       <table className="w-full text-right text-xs sm:text-sm">
         <thead><tr><th>דוח</th><th>רווחים</th><th>הפסדים</th><th>מס הון שנוכה בארץ</th></tr></thead>

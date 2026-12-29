@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
+import type { LossDraft } from "@/parsers/opening-loss";
 import type { CreditPointsProfile } from "@/tax-engine";
 import type { InvestmentAccount } from "./investments";
 import { EMPTY_FILING_PROFILE, type FilingProfile } from "@/report/filing-profile";
@@ -40,6 +41,7 @@ export interface WizardFields {
   certificates: import("@/parsers/certificates").Certificate[];
   partner: PartnerFields;
   filing: FilingProfile;
+  lossHistory: LossDraft[];
   openingDomestic: string;
   openingForeign: string;
   openingVerified: boolean;
@@ -84,6 +86,7 @@ export interface WizardFields {
 export const initialFields: WizardFields = {
   certificates: [],
   filing: { ...EMPTY_FILING_PROFILE },
+  lossHistory: [],
   openingDomestic: "",
   openingForeign: "",
   openingVerified: false,

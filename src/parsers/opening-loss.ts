@@ -1,12 +1,11 @@
+import { closingBalance, type LossRecord } from "@/tax-engine/loss-history";
 import { Form106Error, rowsOf } from "./form-106/parse-106";
 import type { TextItem } from "./pdf/text-items";
 
 export type LossForm = "1344" | "1301" | "1324";
-export interface LossDraft {
+export interface LossDraft extends LossRecord {
   form: LossForm;
-  field: "openingDomestic" | "openingForeign";
-  amount: string;
-  year: number;
+  derived?: boolean;
 }
 
 const reliable = (item: TextItem) => item.confidence === undefined || item.confidence >= 80;
@@ -31,8 +30,9 @@ export function parseOpeningLoss(items: readonly TextItem[], target: number): Lo
   const cells = rows.flatMap(r => r.row);
   const years = new Set(cells.filter(c => c.page === 1 && c.y < 195 && reliable(c))
     .flatMap(c => c.str.match(/(?<![\d./])20[12]\d(?![\d./])/g) ?? []));
-  if (years.size !== 1 || !years.has(String(target - 1))) {
-    throw new Form106Error("נדרש דוח מלא לשנת " + (target - 1) + " בלבד. אין לצרף יתרות ישנות יותר שעלולות כבר להיכלל בדוח.");
+  const year = Number([...years][0]);
+  if (years.size !== 1 || year >= target) {
+    throw new Form106Error("נדרש דוח מלא משנת מס קודמת לשנת " + target + ".");
   }
   const foreign = form === "1324";
   const table = form === "1344";
@@ -43,6 +43,7 @@ export function parseOpeningLoss(items: readonly TextItem[], target: number): Lo
   if (!code || anchors.length !== 1) throw fail();
   const page = cells.filter(c => c.page === code.page);
   let candidates: TextItem[];
+  const changes: Partial<Pick<LossDraft, "opening" | "added" | "used" | "total">> = {};
   if (table) {
     // רוחב העמודה נמדד ביחס לעמודת ההפסדים הישנים, ולא לפי מיקום קבוע בדף.
     const adjacent = page.find(c => c.str === "160" && Math.abs(c.y - code.y) < 5 && c.x < code.x);
@@ -52,19 +53,38 @@ export function parseOpeningLoss(items: readonly TextItem[], target: number): Lo
       code.y - c.y > 12 && code.y - c.y < width);
     const row = fifth[0];
     if (!row || fifth.length !== 1 || !page.some(c => reliable(c) && c.x > code.x + width &&
-        Math.abs(c.y - row.y) < 16 && new RegExp("\\b" + target + "\\b").test(c.str))) throw fail();
-    candidates = page.filter(c => Math.abs(c.y - row.y) <= 13 &&
+        Math.abs(c.y - row.y) < 16 && new RegExp("\\b" + (year + 1) + "\\b").test(c.str))) throw fail();
+    const column = (y: number) => page.filter(c => Math.abs(c.y - y) <= 13 &&
       center(c) > code.x - width * .08 && center(c) < code.x + width * .92);
+    candidates = column(row.y);
+    for (const [i, key] of (["opening", "added", "total", "used"] as const).entries()) {
+      const labels = page.filter(c => reliable(c) && c.str === String(i + 1) &&
+        Math.abs(c.x - row.x) < 9 && c.y < row.y - 22 && c.y > row.y - 235);
+      if (labels.length !== 1) continue;
+      const values = column(labels[0]!.y);
+      if (values.length) changes[key] = readAmount(values);
+    }
   } else {
     const heading = rows.filter(r => r.page === code.page && r.y < code.y && code.y - r.y < 125 &&
       /יתרות.*להעברה/.test(r.text));
-    if (!heading.some(r => foreign ? /הבאה/.test(r.text) : r.row.some(c => reliable(c) && new RegExp("\\b" + target + "\\b").test(c.str)))) throw fail();
+    if (!heading.some(r => foreign ? /הבאה/.test(r.text) : r.row.some(c => reliable(c) && new RegExp("\\b" + (year + 1) + "\\b").test(c.str)))) throw fail();
     candidates = page.filter(c => Math.abs(c.y - code.y) <= 6 && center(c) < code.x && center(c) >= code.x - 90);
   }
+  const { opening, added, used } = changes;
+  if (table && !candidates.length && added !== undefined && used !== undefined) {
+    if (opening === undefined) return { form, year, field: "openingDomestic", amount: "", derived: true, ...changes };
+    const balance = closingBalance(opening, added, used);
+    if (balance < 0) throw fail();
+    return { form, year, field: "openingDomestic", amount: String(balance), derived: true, ...changes };
+  }
+  return { form, year, field: foreign ? "openingForeign" : "openingDomestic", amount: readAmount(candidates), ...changes };
+}
+
+function readAmount(candidates: TextItem[]) {
   const amounts = candidates.filter(c => !/^(₪|ש["״]ח)$/.test(c.str));
   const cell = amounts[0];
   if (amounts.length !== 1 || !cell || !reliable(cell)) throw fail();
   const amount = cell.str.replace(/₪/g, "").trim();
   if (!/^(?:\d{1,3}(?:,\d{3})+|\d{1,10})(?:\.\d{1,2})?$/.test(amount)) throw fail();
-  return { form, year: target - 1, field: foreign ? "openingForeign" : "openingDomestic", amount: amount.replaceAll(",", "") };
+  return amount.replaceAll(",", "");
 }

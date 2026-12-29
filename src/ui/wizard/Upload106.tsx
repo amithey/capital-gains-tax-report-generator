@@ -36,7 +36,11 @@ export function Upload106({ start = false, investmentsOnly = false, lossesOnly =
   const current = batch[index];
   const source = current && "source" in current ? current.source : null;
   const [loss, setLoss] = useState<LossDraft | null>(null);
-  const existing = loss ? fields[loss.field].trim() : "";
+  const prior = loss && fields.lossHistory.find(r => r.year === loss.year && r.field === loss.field);
+  const existing = prior?.amount ?? (loss?.year === fields.taxYear - 1 ? fields[loss.field].trim() : "");
+  const repeated = Boolean(loss && prior && Boolean(prior.amount) === Boolean(loss.amount) && num(prior.amount) === num(loss.amount) &&
+    (prior.form === "1344" && loss.form !== "1344" || prior.form === loss.form &&
+      prior.opening === loss.opening && prior.added === loss.added && prior.used === loss.used && prior.total === loss.total));
   const kind = lossesOnly ? "losses" : investmentsOnly ? source?.kind ?? "bank" : start ? override ?? source?.kind : "salary";
   const [extra, setExtra] = useState<(Certificate & Pick<Review, "warnings" | "unknownYear" | "scanned">) | null>(null);
   const [review, setReview] = useState<Review | null>(null);
@@ -102,7 +106,7 @@ export function Upload106({ start = false, investmentsOnly = false, lossesOnly =
       return setMessage("הקובץ הזה כבר נוסף לתיק.");
     }
     if (investmentsOnly && kind !== "losses" && kind !== "bank" && kind !== "flex") {
-      return setMessage("בחרו דוח השקעות לשנה הנוכחית או דוח יתרות מהשנה הקודמת.");
+      return setMessage("בחרו דוח השקעות לשנה הנוכחית או דוח יתרות משנים קודמות.");
     }
     if (!kind) return setMessage("הסוג לא זוהה בוודאות. בחרו סוג מסמך או דלגו על הקובץ.");
     try {
@@ -135,7 +139,7 @@ export function Upload106({ start = false, investmentsOnly = false, lossesOnly =
       : extra.kind === "businessDeposit" ? [fields.sePensionDeposit] : [fields.otherIncome]),
   ].some(value => value?.trim() && num(value) === num(extra.amount));
   const duplicate = review && possibleDuplicate(review.draft, fields.employers);
-  const invalid = loss ? parseNumericEntry(loss.amount).status !== "entered" : extra ? (parseNumericEntry(extra.amount).status !== "entered" || (isIncome(extra.kind) && parseNumericEntry(extra.withheld).status !== "entered")) : review && amountKeys.some(key => {
+  const invalid = loss ? repeated || (!(loss.derived && !loss.amount) && parseNumericEntry(loss.amount).status !== "entered") : extra ? (parseNumericEntry(extra.amount).status !== "entered" || (isIncome(extra.kind) && parseNumericEntry(extra.withheld).status !== "entered")) : review && amountKeys.some(key => {
     const entry = parseNumericEntry(review.draft[key] ?? "");
     return entry.status === "invalid" || (entry.status === "missing" && (key === "income" || key === "withheld"));
   });
@@ -180,7 +184,7 @@ export function Upload106({ start = false, investmentsOnly = false, lossesOnly =
       onDrop={event => { event.preventDefault(); setDragging(false); void select(event.dataTransfer.files); }}>
       <div className="min-w-0 flex-1 basis-48">
         <p className="font-bold text-teal-950">{lossesOnly ? "מילוי יתרות מדוח קודם" : investmentsOnly ? "הוספת דוחות השקעות" : start ? "העלאה וזיהוי אוטומטי" : "טופס 106 מהמעסיק"}</p>
-        <p className="text-xs text-slate-600">{lossesOnly ? `טופס 1344, דוח 1301 או נספח 1324 לשנת ${fields.taxYear - 1} · קובץ נפרד לכל טופס` : investmentsOnly ? "867 דיגיטלי, IBKR Flex או יתרות משנה קודמת (1344, 1301, 1324)" : start ? "106, ביטוח לאומי, פנסיה, תרומות, 867, IBKR ויתרות הפסד (1344, 1301, 1324)" : "PDF או צילום JPG / PNG עד 15MB"}</p>
+        <p className="text-xs text-slate-600">{lossesOnly ? `טופס 1344, דוח 1301 או נספח 1324 משנים קודמות · קובץ נפרד לכל טופס` : investmentsOnly ? "867 דיגיטלי, IBKR Flex או יתרות משנים קודמות (1344, 1301, 1324)" : start ? "106, ביטוח לאומי, פנסיה, תרומות, 867, IBKR ויתרות הפסד מכמה שנים (1344, 1301, 1324)" : "PDF או צילום JPG / PNG עד 15MB"}</p>
         {start && <p className="text-xs text-slate-600">עד 30 קבצים יחד · PDF, JPG, PNG, XML · עד 15MB לקובץ</p>}
       </div>
       <input multiple ref={fileInput} type="file" hidden aria-label="קובץ להעלאה" accept={investmentsOnly || start ? ".pdf,.jpg,.jpeg,.png,.xml" : ".pdf,.jpg,.jpeg,.png"}
@@ -196,6 +200,8 @@ export function Upload106({ start = false, investmentsOnly = false, lossesOnly =
       </div>
     </div>
     {(start || investmentsOnly || lossesOnly) && !batch.length && selectedCount > 0 && <p role="status" className="text-sm text-teal-800">נוספו {accepted} מתוך {selectedCount} קבצים. {selectedCount > accepted && "קבצים שלא אושרו לא נכללו בחישוב."}</p>}
+    {(start || investmentsOnly) && fields.lossHistory.length > 0 && fields.filing.carriedLosses === "yes" &&
+      <p className="text-sm text-teal-800">יתרות שנקלטו לפי שנה ומקור: {fields.lossHistory.length}. פירוט והסרה בשלב בדיקת שלמות התיק.</p>}
     {(start || investmentsOnly) && fields.filing.carriedLosses === "yes" && (fields.openingDomestic || fields.openingForeign) && <p className="text-sm text-teal-800">יתרות פתיחה בשקלים: ישראל {fields.openingDomestic || "טרם הוזן"} · חו״ל {fields.openingForeign || "טרם הוזן"}. השלימו ואשרו בשלב בדיקת שלמות התיק.</p>}
     {start && accounts.length > 0 && <p className="text-sm text-teal-800">דוחות השקעות שנקלטו: {accounts.length}. בדקו אותם בשלב שוק ההון.</p>}
     {start && fields.certificates.map((row, i) => <div key={row.sourceId} className="flex flex-wrap items-center justify-between gap-2 border-b border-teal-200 py-2 text-sm">
@@ -225,13 +231,15 @@ export function Upload106({ start = false, investmentsOnly = false, lossesOnly =
       {loss && <div className="space-y-3 text-sm">
         <p className="font-bold">טופס {loss.form} לשנת {loss.year} · {loss.form === "1344" ? "שורה 5, עמודה לשדה 166" : loss.form === "1324" ? "שדה 466" : "שדה 166"}</p>
         {source?.scanned && <p>הסכום נקרא בסריקה. בדקו כל ספרה.</p>}
+        {loss.derived && !loss.amount && <p>הסגירה תחושב לפי יתרת השנה הקודמת. אם חסר דוח, אפשר להעלות אותו בהמשך או להזין כאן סגירה מאומתת.</p>}
         <Field label={loss.field === "openingDomestic" ? "יתרת הפסד בישראל (₪)" : "יתרת הפסד בחו״ל (₪)"}
           value={loss.amount} onChange={amount => { setLoss({ ...loss, amount }); setVerified(false); }} />
-        {existing && <p role="alert" className="font-semibold text-amber-900">כבר הוזנו {existing} ₪ בשדה הזה. האישור יחליף את הסכום ולא יוסיף לו.</p>}
+        {loss.form === "1344" && <p>פתיחה: {loss.opening ?? "לא זוהתה"} · הפסד חדש: {loss.added ?? "לא זוהה"} · קוזז: {loss.used ?? "לא זוהה"}{loss.derived && loss.amount && " · הסגירה חושבה מהתנועות"}</p>}
+        {repeated ? <p role="alert">יתרה זהה כבר נקלטה לשנה ולמקור האלה. דלגו על הדוח הכפול.</p> : existing && <p role="alert" className="font-semibold text-amber-900">כבר הוזנו {existing} ₪ בשדה הזה. האישור יחליף את הסכום ולא יוסיף לו.</p>}
         <p>נדרשת בדיקה של שני המקורות בשלב שלמות התיק. שדה 299 אינו מספיק לזיהוי הפסדי הון מחו״ל.</p>
         <label className="flex items-start gap-2 bg-teal-50 p-3">
           <input type="checkbox" checked={verified} onChange={e => setVerified(e.target.checked)} />
-          בדקתי שהדוח שלי ושהסכום להעברה לשנת {fields.taxYear} כולל רק הפסדי הון מניירות ערך משנת 2006 ואילך. {existing && "אני מאשר/ת את החלפת היתרה הקיימת."}
+          בדקתי שהדוח שלי ושהסכום להעברה לשנת {loss.year + 1} כוללים רק הפסדי הון מניירות ערך משנת 2006 ואילך. {existing && !repeated && "אני מאשר/ת את החלפת היתרה הקיימת."}
         </label>
         <p className="text-xs">{DISCLAIMER_SHORT}</p>
       </div>}

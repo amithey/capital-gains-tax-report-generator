@@ -1,6 +1,7 @@
+import { reconcileLosses } from "@/tax-engine/loss-history";
 import { expect, it } from "vitest";
 import { parseOpeningLoss } from "@/parsers/opening-loss";
-import { applyOpeningLoss } from "./investments";
+import { applyOpeningLoss, updateHistory } from "./investments";
 import { identify, extract } from "./document-batch";
 import { initialFields, wizardReducer } from "./wizard-state";
 
@@ -27,7 +28,7 @@ it.each([
     .toEqual({ type: "loss", draft: { year: 2024, amount: "1250", form, field } });
   expect(() => parseOpeningLoss(blank, 2025)).toThrow();
   expect(() => parseOpeningLoss(items, 2024)).toThrow();
-  expect(() => parseOpeningLoss(items, 2026)).toThrow();
+  expect(parseOpeningLoss(items, 2026).year).toBe(2024);
   expect(() => parseOpeningLoss([...items, value], 2025)).toThrow();
   expect(() => parseOpeningLoss([...blank, { ...value, confidence: 42 }], 2025)).toThrow();
 });
@@ -41,4 +42,50 @@ it("replaces overlapping domestic reports without doubling and keeps the foreign
   expect(state).toMatchObject({ openingDomestic: "1250", openingForeign: "300", openingVerified: false,
     profiles: { investor: true }, filing: { carriedLosses: "yes" } });
   expect(wizardReducer(state, { type: "changeYear", year: 2024 })).toMatchObject({ openingDomestic: "", openingForeign: "" });
+});
+
+const activity = [...schedule.filter(c => c.str !== "6,700"), cell("1", 530, 280), cell("2", 530, 328), cell("4", 531, 423),
+  cell("1200", 366, 280), cell("300", 366, 328), cell("200", 366, 423)];
+it("calculates row 5 from complete annual movements, never from a blank", () => {
+  expect(() => parseOpeningLoss([...activity, cell("6,700", 375, 420)], 2025)).toThrow();
+  const latest = parseOpeningLoss(activity, 2025);
+  expect(latest).toMatchObject({ opening: "1200", added: "300", used: "200", amount: "1300", derived: true });
+  expect(() => parseOpeningLoss(activity.slice(0, -1), 2025)).toThrow();
+  const bad = parseOpeningLoss([...activity, cell("777", 365, 466)], 2025);
+  expect(reconcileLosses([bad], 2025).errors).toHaveLength(1);
+});
+it("chains years by source independently of file order, with no double counting", () => {
+  const latest = parseOpeningLoss(activity, 2025);
+  const older = { ...latest, year: 2023, opening: "1100", amount: "1200" };
+  const foreign = parseOpeningLoss([...annex, cell("40", 275, 497, 2)], 2025);
+  let state = { ...initialFields, taxYear: 2025 };
+  for (const draft of [latest, older, foreign, older]) {
+    state = wizardReducer(state, { type: "set", patch: applyOpeningLoss(state, draft) });
+  }
+  expect(state.lossHistory).toHaveLength(3);
+  expect(state.openingDomestic).toBe("1300");
+  expect(state.openingForeign).toBe("40");
+  const history = reconcileLosses(state.lossHistory, 2025);
+  expect(history.errors).toEqual([]);
+  expect(history.rows.map(r => r.calculated)).toEqual([1200, 1300, undefined]);
+  expect(reconcileLosses([older, { ...latest, opening: "1000" }], 2025).errors.length).toBeGreaterThan(0);
+  expect(reconcileLosses([older, latest, latest], 2025).errors.length).toBeGreaterThan(0);
+});
+it("does not silently roll a balance over a reporting gap", () => {
+  const older = parseOpeningLoss(activity, 2026);
+  expect(applyOpeningLoss({ ...initialFields, taxYear: 2026 }, older)).not.toHaveProperty("openingDomestic");
+  expect(reconcileLosses([older, { ...older, year: 2026 }], 2027).rows[1]?.gap).toBe(true);
+});
+
+it("resolves pending annual movements in reverse order and invalidates dependent balances after removal", () => {
+  const pending = parseOpeningLoss(activity.filter(c => c.str !== "1200"), 2025);
+  const older = { ...pending, year: 2023 };
+  const first = { ...parseOpeningLoss([...annual, cell("1000", 325, 497, 3)], 2025), year: 2022 };
+  let state = { ...initialFields, taxYear: 2025 };
+  for (const draft of [pending, older, first]) {
+    state = wizardReducer(state, { type: "set", patch: applyOpeningLoss(state, draft) });
+  }
+  expect(state.openingDomestic).toBe("1200");
+  expect(reconcileLosses(state.lossHistory, 2025).errors).toEqual([]);
+  expect(updateHistory(state, first).openingDomestic).toBe("");
 });

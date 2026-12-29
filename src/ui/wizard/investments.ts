@@ -1,3 +1,4 @@
+import { reconcileLosses } from "@/tax-engine/loss-history";
 import type { LossDraft } from "@/parsers/opening-loss";
 import { getTaxYearConfig } from "@/tax-engine/config";
 import { num, type WizardFields } from "./wizard-state";
@@ -54,11 +55,23 @@ export function portfolio(accounts: Reports, fields: WizardFields) {
 
 // טפסים שונים עשויים לשקף את אותה יתרת סגירה. לעולם לא מחברים אותם.
 export function applyOpeningLoss(fields: WizardFields, draft: LossDraft): Partial<WizardFields> {
-  if (draft.year !== fields.taxYear - 1) throw new Error("שנת יתרה לא מתאימה");
+  if (draft.year >= fields.taxYear) throw new Error("שנת יתרה לא מתאימה");
   return {
-    [draft.field]: draft.amount,
+    ...updateHistory(fields, draft, true),
     profiles: { ...fields.profiles, investor: true },
     filing: { ...fields.filing, carriedLosses: "yes" },
     openingVerified: false,
   };
+}
+
+export function updateHistory(fields: WizardFields, draft: LossDraft, insert = false): Partial<WizardFields> {
+  const lossHistory = fields.lossHistory.filter(r => r.field !== draft.field || r.year !== draft.year);
+  if (insert) lossHistory.push(draft);
+  const latest = lossHistory.find(r => r.field === draft.field && r.year === fields.taxYear - 1);
+  const patch: Partial<WizardFields> = { lossHistory, openingVerified: false };
+  if (draft.year === fields.taxYear - 1 || latest?.amount === "") {
+    const rows = reconcileLosses(lossHistory, fields.taxYear).rows;
+    patch[draft.field] = rows.find(r => r.year === fields.taxYear - 1 && r.field === draft.field)?.amount ?? "";
+  }
+  return patch;
 }
