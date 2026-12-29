@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Check, FileCheck2, FileUp, LoaderCircle, PencilLine, X } from "lucide-react";
 import { amountKeys, fields106, Form106Error } from "@/parsers/form-106/parse-106";
 import { extract, kinds, readBatch, type BatchItem, type DocumentKind } from "./document-batch";
-import { conflict } from "./investments";
+import type { LossDraft } from "@/parsers/opening-loss";
+import { applyOpeningLoss, conflict } from "./investments";
 import type { ImportResult } from "@/ui/import-file";
 import { labels, isIncome, type Certificate } from "@/parsers/certificates";
 import { addCertificate } from "./certificate-input";
@@ -21,7 +22,7 @@ interface Review {
   unknownYear: boolean;
 }
 
-export function Upload106({ start = false, investmentsOnly = false }: { start?: boolean; investmentsOnly?: boolean }) {
+export function Upload106({ start = false, investmentsOnly = false, lossesOnly = false }: { start?: boolean; investmentsOnly?: boolean; lossesOnly?: boolean }) {
   const { fields, dispatch, accounts, setAccounts } = useWizard();
   const fileInput = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -34,7 +35,9 @@ export function Upload106({ start = false, investmentsOnly = false }: { start?: 
   const [accepted, setAccepted] = useState(0);
   const current = batch[index];
   const source = current && "source" in current ? current.source : null;
-  const kind = investmentsOnly ? source?.kind === "flex" ? "flex" : "bank" : start ? override ?? source?.kind : "salary";
+  const [loss, setLoss] = useState<LossDraft | null>(null);
+  const existing = loss ? fields[loss.field].trim() : "";
+  const kind = lossesOnly ? "losses" : investmentsOnly ? source?.kind ?? "bank" : start ? override ?? source?.kind : "salary";
   const [extra, setExtra] = useState<(Certificate & Pick<Review, "warnings" | "unknownYear" | "scanned">) | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [message, setMessage] = useState("");
@@ -49,6 +52,7 @@ export function Upload106({ start = false, investmentsOnly = false }: { start?: 
     request.current?.abort();
     setBatch([]);
     setInvestment(null);
+    setLoss(null);
     setReview(null);
     setExtra(null);
     setMessage("");
@@ -90,16 +94,21 @@ export function Upload106({ start = false, investmentsOnly = false }: { start?: 
     setReview(null);
     setExtra(null);
     setInvestment(null);
+    setLoss(null);
     setMessage("");
     if ("error" in current) return setMessage(current.error);
     const { source } = current;
     if ([...fields.certificates, ...fields.employers].some(row => row.sourceId === source.sourceId)) {
       return setMessage("הקובץ הזה כבר נוסף לתיק.");
     }
+    if (investmentsOnly && kind !== "losses" && kind !== "bank" && kind !== "flex") {
+      return setMessage("בחרו דוח השקעות לשנה הנוכחית או דוח יתרות מהשנה הקודמת.");
+    }
     if (!kind) return setMessage("הסוג לא זוהה בוודאות. בחרו סוג מסמך או דלגו על הקובץ.");
     try {
       const result = extract(source, kind, fields.taxYear);
-      if (result.type === "salary") setReview(result.review);
+      if (result.type === "loss") setLoss(result.draft);
+      else if (result.type === "salary") setReview(result.review);
       else if (result.type === "certificate") setExtra(result.extra);
       else {
         const problem = conflict(accounts, result.investment, source.sourceId);
@@ -126,7 +135,7 @@ export function Upload106({ start = false, investmentsOnly = false }: { start?: 
       : extra.kind === "businessDeposit" ? [fields.sePensionDeposit] : [fields.otherIncome]),
   ].some(value => value?.trim() && num(value) === num(extra.amount));
   const duplicate = review && possibleDuplicate(review.draft, fields.employers);
-  const invalid = extra ? (parseNumericEntry(extra.amount).status !== "entered" || (isIncome(extra.kind) && parseNumericEntry(extra.withheld).status !== "entered")) : review && amountKeys.some(key => {
+  const invalid = loss ? parseNumericEntry(loss.amount).status !== "entered" : extra ? (parseNumericEntry(extra.amount).status !== "entered" || (isIncome(extra.kind) && parseNumericEntry(extra.withheld).status !== "entered")) : review && amountKeys.some(key => {
     const entry = parseNumericEntry(review.draft[key] ?? "");
     return entry.status === "invalid" || (entry.status === "missing" && (key === "income" || key === "withheld"));
   });
@@ -141,6 +150,11 @@ export function Upload106({ start = false, investmentsOnly = false }: { start?: 
   }
   function approve() {
     if (invalid || !verified) return;
+    if (loss) {
+      dispatch({ type: "set", patch: applyOpeningLoss(fields, loss) });
+      advance(true);
+      return;
+    }
     if (investment && source) {
       setAccounts(previous => [...previous, { imported: investment, sourceId: source.sourceId, name: source.name, flex: null, substantial: false }]);
       dispatch({ type: "set", patch: { profiles: { ...fields.profiles, investor: true } } });
@@ -165,23 +179,24 @@ export function Upload106({ start = false, investmentsOnly = false }: { start?: 
       onDragLeave={() => setDragging(false)}
       onDrop={event => { event.preventDefault(); setDragging(false); void select(event.dataTransfer.files); }}>
       <div className="min-w-0 flex-1 basis-48">
-        <p className="font-bold text-teal-950">{investmentsOnly ? "הוספת דוחות השקעות" : start ? "העלאה וזיהוי אוטומטי" : "טופס 106 מהמעסיק"}</p>
-        <p className="text-xs text-slate-600">{investmentsOnly ? "עד 30 קבצים יחד · 867 דיגיטלי (PDF) או IBKR Flex (XML)" : start ? "106, ביטוח לאומי, פנסיה, תרומות, 867 ו־IBKR" : "PDF או צילום JPG / PNG עד 15MB"}</p>
+        <p className="font-bold text-teal-950">{lossesOnly ? "מילוי יתרות מדוח קודם" : investmentsOnly ? "הוספת דוחות השקעות" : start ? "העלאה וזיהוי אוטומטי" : "טופס 106 מהמעסיק"}</p>
+        <p className="text-xs text-slate-600">{lossesOnly ? `טופס 1344, דוח 1301 או נספח 1324 לשנת ${fields.taxYear - 1} · קובץ נפרד לכל טופס` : investmentsOnly ? "867 דיגיטלי, IBKR Flex או יתרות משנה קודמת (1344, 1301, 1324)" : start ? "106, ביטוח לאומי, פנסיה, תרומות, 867, IBKR ויתרות הפסד (1344, 1301, 1324)" : "PDF או צילום JPG / PNG עד 15MB"}</p>
         {start && <p className="text-xs text-slate-600">עד 30 קבצים יחד · PDF, JPG, PNG, XML · עד 15MB לקובץ</p>}
       </div>
-      <input multiple ref={fileInput} type="file" hidden aria-label="קובץ להעלאה" accept={investmentsOnly ? ".pdf,.xml" : start ? ".pdf,.jpg,.jpeg,.png,.xml" : ".pdf,.jpg,.jpeg,.png"}
+      <input multiple ref={fileInput} type="file" hidden aria-label="קובץ להעלאה" accept={investmentsOnly || start ? ".pdf,.jpg,.jpeg,.png,.xml" : ".pdf,.jpg,.jpeg,.png"}
         onChange={event => { void select(event.target.files); event.target.value = ""; }} />
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
           onClick={() => fileInput.current?.click()}>
-          <FileUp size={18} aria-hidden />{start || investmentsOnly ? "בחירת מסמכים" : fields.employers.some(e => e.sourceId) ? "הוספת טופס 106" : "העלאת טופס 106"}
+          <FileUp size={18} aria-hidden />{start || investmentsOnly || lossesOnly ? "בחירת מסמכים" : fields.employers.some(e => e.sourceId) ? "הוספת טופס 106" : "העלאת טופס 106"}
         </button>
         {start && <button type="button" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-teal-800 hover:underline" onClick={manual}>
           <PencilLine size={16} aria-hidden />הזנת שכר ידנית
         </button>}
       </div>
     </div>
-    {(start || investmentsOnly) && !batch.length && selectedCount > 0 && <p role="status" className="text-sm text-teal-800">נוספו {accepted} מתוך {selectedCount} קבצים. {selectedCount > accepted && "קבצים שלא אושרו לא נכללו בחישוב."}</p>}
+    {(start || investmentsOnly || lossesOnly) && !batch.length && selectedCount > 0 && <p role="status" className="text-sm text-teal-800">נוספו {accepted} מתוך {selectedCount} קבצים. {selectedCount > accepted && "קבצים שלא אושרו לא נכללו בחישוב."}</p>}
+    {(start || investmentsOnly) && fields.filing.carriedLosses === "yes" && (fields.openingDomestic || fields.openingForeign) && <p className="text-sm text-teal-800">יתרות פתיחה בשקלים: ישראל {fields.openingDomestic || "טרם הוזן"} · חו״ל {fields.openingForeign || "טרם הוזן"}. השלימו ואשרו בשלב בדיקת שלמות התיק.</p>}
     {start && accounts.length > 0 && <p className="text-sm text-teal-800">דוחות השקעות שנקלטו: {accounts.length}. בדקו אותם בשלב שוק ההון.</p>}
     {start && fields.certificates.map((row, i) => <div key={row.sourceId} className="flex flex-wrap items-center justify-between gap-2 border-b border-teal-200 py-2 text-sm">
       <span>{labels[row.kind]} · {row.amount} ₪ {isIncome(row.kind) && `· מס שנוכה ${row.withheld} ₪`}</span>
@@ -206,6 +221,19 @@ export function Upload106({ start = false, investmentsOnly = false }: { start?: 
             {Object.entries(kinds).filter(([key]) => key !== "flex" || source.investment).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
         </label>}
+      </div>}
+      {loss && <div className="space-y-3 text-sm">
+        <p className="font-bold">טופס {loss.form} לשנת {loss.year} · {loss.form === "1344" ? "שורה 5, עמודה לשדה 166" : loss.form === "1324" ? "שדה 466" : "שדה 166"}</p>
+        {source?.scanned && <p>הסכום נקרא בסריקה. בדקו כל ספרה.</p>}
+        <Field label={loss.field === "openingDomestic" ? "יתרת הפסד בישראל (₪)" : "יתרת הפסד בחו״ל (₪)"}
+          value={loss.amount} onChange={amount => { setLoss({ ...loss, amount }); setVerified(false); }} />
+        {existing && <p role="alert" className="font-semibold text-amber-900">כבר הוזנו {existing} ₪ בשדה הזה. האישור יחליף את הסכום ולא יוסיף לו.</p>}
+        <p>נדרשת בדיקה של שני המקורות בשלב שלמות התיק. שדה 299 אינו מספיק לזיהוי הפסדי הון מחו״ל.</p>
+        <label className="flex items-start gap-2 bg-teal-50 p-3">
+          <input type="checkbox" checked={verified} onChange={e => setVerified(e.target.checked)} />
+          בדקתי שהדוח שלי ושהסכום להעברה לשנת {fields.taxYear} כולל רק הפסדי הון מניירות ערך משנת 2006 ואילך. {existing && "אני מאשר/ת את החלפת היתרה הקיימת."}
+        </label>
+        <p className="text-xs">{DISCLAIMER_SHORT}</p>
       </div>}
       {investment && <div className="space-y-3 text-sm">
         <p>{investment.kind === "867" ? `מחזור מכירות: ${investment.form.turnoverIls} ₪ · מס שנוכה: ${investment.form.capitalGainsTaxWithheldIls} ₪` :
@@ -256,7 +284,7 @@ export function Upload106({ start = false, investmentsOnly = false }: { start?: 
       </div>}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <button type="button" className="min-h-11 px-2 text-sm text-slate-700 hover:underline" onClick={() => advance(false)}>{index + 1 < batch.length ? "דילוג למסמך הבא" : "סגירה"}</button>
-        {review || extra || investment ? <button type="button" disabled={Boolean(invalid) || !verified} className="primary-action" onClick={approve}>
+        {review || extra || investment || loss ? <button type="button" disabled={Boolean(invalid) || !verified} className="primary-action" onClick={approve}>
           <Check size={18} aria-hidden />אישור ומילוי
         </button> : !busy && batch.length <= 1 && kind === "salary" && <button type="button" className="primary-action" onClick={manual}>להזנה ידנית</button>}
       </div>

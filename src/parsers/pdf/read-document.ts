@@ -15,6 +15,7 @@ export async function readDocument(file: File, signal: AbortSignal, status: (tex
 
   let worker: Worker | undefined;
   let activePage = 0;
+  let lossReport = false;
   const stop = () => { void worker?.terminate(); worker = undefined; };
   signal.addEventListener("abort", stop, { once: true });
   async function scan(image: HTMLCanvasElement, page: number, scale: number) {
@@ -67,11 +68,15 @@ export async function readDocument(file: File, signal: AbortSignal, status: (tex
         signal.throwIfAborted();
         const viewport = page.getViewport({ scale: 1 });
         // ערכים שנשמרו בשדות טופס עשויים לא להיכלל בשכבת הטקסט המודפסת.
-        for (const field of await page.getAnnotations()) {
-          if (field.subtype !== "Widget" || field.fieldType !== "Tx" || typeof field.fieldValue !== "string" || !field.fieldValue.trim()) continue;
+        // טפסים ממשלתיים שטוחים ממולאים לעתים בהוספת טקסט, בלי שדות טופס.
+        if (page.pageNumber === 1) lossReport = text.some(t => t.y < 150 && /\b(?:1344|1301|1324)\b/.test(t.str));
+        for (const field of await page.getAnnotations({ intent: "display" })) {
+          const value: unknown = field.subtype === "Widget" && field.fieldType === "Tx" ? field.fieldValue
+            : lossReport && field.subtype === "FreeText" ? field.contentsObj?.str : undefined;
+          if (typeof value !== "string" || !value.trim()) continue;
           const [x1, y1, x2, y2] = viewport.convertToViewportRectangle(field.rect);
           if (x1 === undefined || y1 === undefined || x2 === undefined || y2 === undefined) continue;
-          text.push({ str: field.fieldValue, page: page.pageNumber, x: Math.min(x1, x2), width: Math.abs(x2 - x1), y: (y1 + y2) / 2 + 3 });
+          text.push({ str: value.trim(), page: page.pageNumber, x: Math.min(x1, x2), width: Math.abs(x2 - x1), y: (y1 + y2) / 2 + 3 });
         }
         if (text.reduce((size, it) => size + it.str.length, 0) >= 30) return text;
         const canvas = document.createElement("canvas");

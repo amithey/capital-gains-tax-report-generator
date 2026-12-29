@@ -1,3 +1,4 @@
+import { lossForm, parseOpeningLoss } from "@/parsers/opening-loss";
 import { labels, parseCertificate, type Kind } from "@/parsers/certificates";
 import { Form106Error, parse106, rowsOf } from "@/parsers/form-106/parse-106";
 import { parse867, type TextItem } from "@/parsers/form-867";
@@ -6,10 +7,11 @@ import { hasActivityInYear } from "@/ui/compute-report";
 import { importFile, type ImportResult } from "@/ui/import-file";
 import { draft106 } from "./import-106";
 
-export const kinds = { salary: "טופס 106 משכורת", ...labels, bank: "טופס 867", flex: "דוח IBKR Flex" };
+export const kinds = { losses: "יתרות הפסד · 1344 / 1301 / 1324", salary: "טופס 106 משכורת", ...labels, bank: "טופס 867", flex: "דוח IBKR Flex" };
 export type DocumentKind = keyof typeof kinds;
 
 export function identify(items: readonly TextItem[]): DocumentKind | null {
+  if (lossForm(items)) return "losses";
   const rows = rowsOf(items);
   const text = rows.map(r => r.text).join("\n");
   const heading = rows.filter(r => r.page === 1 && r.y < 220).map(r => r.text).join("\n");
@@ -55,6 +57,7 @@ export async function readSource(file: File, signal: AbortSignal, status: (text:
 
 export function extract(source: Source, kind: DocumentKind, year: number) {
   const { items, scanned, sourceId } = source;
+  if (kind === "losses") return { type: "loss" as const, draft: parseOpeningLoss(items, year) };
   if (kind === "bank" || kind === "flex") {
     if (scanned) throw new Form106Error("לטופס 867 נדרש PDF דיגיטלי.");
     const investment: ImportResult | undefined = kind === "bank" ? { kind: "867", form: parse867(items) } : source.investment;

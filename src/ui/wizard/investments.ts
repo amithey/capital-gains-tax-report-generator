@@ -1,3 +1,4 @@
+import type { LossDraft } from "@/parsers/opening-loss";
 import { getTaxYearConfig } from "@/tax-engine/config";
 import { num, type WizardFields } from "./wizard-state";
 import type { AnnualTaxResult } from "@/tax-engine";
@@ -49,4 +50,15 @@ export function portfolio(accounts: Reports, fields: WizardFields) {
       dividends: flex.dividends.grossDividendIls, dividendRate: flex.capitalGainsRate,
       dividendWithheld: flex.dividends.foreignTaxWithheldIls };
   }), opening);
+}
+
+// טפסים שונים עשויים לשקף את אותה יתרת סגירה. לעולם לא מחברים אותם.
+export function applyOpeningLoss(fields: WizardFields, draft: LossDraft): Partial<WizardFields> {
+  if (draft.year !== fields.taxYear - 1) throw new Error("שנת יתרה לא מתאימה");
+  return {
+    [draft.field]: draft.amount,
+    profiles: { ...fields.profiles, investor: true },
+    filing: { ...fields.filing, carriedLosses: "yes" },
+    openingVerified: false,
+  };
 }

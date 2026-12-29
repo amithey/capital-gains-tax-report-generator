@@ -3,6 +3,7 @@ import { total } from "../certificate-input";
 import { isIncome } from "@/parsers/certificates";
 import { filingQuestions } from "@/report/filing-profile";
 import { useWizard, type PartnerFields } from "../wizard-state";
+import { Upload106 } from "../Upload106";
 import { Field } from "../Field";
 
 function PartnerIncome() {
@@ -54,6 +55,7 @@ export function FilingStep() {
         }}><option value="unknown">לא בטוח / טרם נבדק</option><option value="yes">כן</option><option value="no">לא</option></select>
         {q.key === "carriedLosses" && fields.filing.carriedLosses === "yes" && (fields.profiles.investor ?
           <div className="grid gap-3 rounded-lg bg-teal-50 p-4 text-sm sm:col-span-2 sm:grid-cols-2">
+            <div className="sm:col-span-2"><Upload106 lossesOnly /></div>
             <p className="sm:col-span-2">מה נשאר בסוף {fields.taxYear - 1}? העתיקו את יתרת הפסדי ההון מניירות ערך מהדוח האחרון או מהשומה, לא את ההפסד המקורי. הזינו סכומים חיוביים בשקלים, או 0 אם אין יתרה באחד המקורות.</p>
             <Field label="הפסד מועבר מנכסים בישראל" value={fields.openingDomestic} onChange={openingDomestic => dispatch({ type: "set", patch: { openingDomestic, openingVerified: false } })} />
             <Field label="הפסד מועבר מנכסים בחו״ל" value={fields.openingForeign} onChange={openingForeign => dispatch({ type: "set", patch: { openingForeign, openingVerified: false } })} />
