@@ -50,8 +50,19 @@ export function FilingStep() {
         <select id={`filing-${q.key}`} aria-describedby={`hint-${q.key}`} value={fields.filing[q.key]} className="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm" onChange={(event) => {
           const answer = event.target.value;
           if (answer !== "unknown" && answer !== "yes" && answer !== "no") return;
-          dispatch({ type: "set", patch: { filing: { ...fields.filing, [q.key]: answer } } });
+          dispatch({ type: "set", patch: { filing: { ...fields.filing, [q.key]: answer }, ...(q.key === "carriedLosses" ? { openingVerified: false } : {}) } });
         }}><option value="unknown">לא בטוח / טרם נבדק</option><option value="yes">כן</option><option value="no">לא</option></select>
+        {q.key === "carriedLosses" && fields.filing.carriedLosses === "yes" && (fields.profiles.investor ?
+          <div className="grid gap-3 rounded-lg bg-teal-50 p-4 text-sm sm:col-span-2 sm:grid-cols-2">
+            <p className="sm:col-span-2">מה נשאר בסוף {fields.taxYear - 1}? העתיקו את יתרת הפסדי ההון מניירות ערך מהדוח האחרון או מהשומה, לא את ההפסד המקורי. הזינו סכומים חיוביים בשקלים, או 0 אם אין יתרה באחד המקורות.</p>
+            <Field label="הפסד מועבר מנכסים בישראל" value={fields.openingDomestic} onChange={openingDomestic => dispatch({ type: "set", patch: { openingDomestic, openingVerified: false } })} />
+            <Field label="הפסד מועבר מנכסים בחו״ל" value={fields.openingForeign} onChange={openingForeign => dispatch({ type: "set", patch: { openingForeign, openingVerified: false } })} />
+            <label className="flex items-start gap-2 sm:col-span-2">
+              <input type="checkbox" checked={fields.openingVerified} onChange={e => dispatch({ type: "set", patch: { openingVerified: e.target.checked } })} />
+              ההפסדים נוצרו משנת 2006 עד {fields.taxYear - 1}, דווחו בדוחות שנתיים בשנות ההפסד ומיציתי את הקיזוזים האפשריים בשנים הקודמות. אין כאן הפסדים מעסק או מהשנה הנוכחית.
+            </label>
+            <p className="sm:col-span-2">היתרה תקוזז רק מול רווחי הון. יש לדווח גם השנה על הקיזוז ולבדוק את טופס 1344.</p>
+          </div> : <p className="sm:col-span-2">לקיזוז הפסדים מניירות ערך יש לבחור בשוק ההון ולהעלות דוח לשנה זו. הפסדים אחרים דורשים בדיקה נפרדת.</p>)}
         {q.key === "spouse" && fields.filing.spouse === "yes" && <PartnerIncome />}
         {q.key === "benefits" && fields.filing.benefits === "yes" && <div className="grid gap-3 rounded-lg border border-slate-100 bg-slate-50 p-3 sm:col-span-2 md:grid-cols-2">
           {fields.certificates.some(row => isIncome(row.kind)) && <p className="text-sm font-medium md:col-span-2">מהאישורים נקלטו {total(fields, "benefits")} ₪ הכנסה חייבת ו־{total(fields, "benefits", "withheld")} ₪ מס שנוכה. הזינו כאן רק סכומים נוספים, או השאירו את שני השדות ריקים.</p>}

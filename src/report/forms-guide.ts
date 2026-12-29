@@ -9,6 +9,7 @@ export interface FormsGuideInput {
   readonly employerCount: number;
   readonly hasSelfEmployment: boolean;
   readonly hasInvestment: boolean;
+  readonly unusedCapitalLoss?: boolean;
   readonly investmentSource?: "867" | "flex";
   readonly investmentOriginUnknown?: boolean;
   readonly hasRental: boolean;
@@ -80,7 +81,7 @@ export function buildFormsGuide(input: FormsGuideInput): FormsGuide {
     if (input.investmentSource === "flex") add("1325", "פירוט מכירות לצורך נספח 1322", "נדרש פירוט כאשר לא נוכה מלוא המס ובמקרים נוספים המפורטים בהוראות. אין להסתפק בסכום נטו מהברוקר.", ["פירוט עסקאות, עמלות, עלויות ושערי המרה", "בדיקת אירועי חברה והעברות תיק"], "appendix");
   }
   if (foreign || input.investmentOriginUnknown) add("1324", "הכנסות חוץ ומס זר, אם רלוונטי", "מקור ההכנסה אינו נקבע רק לפי מקום הברוקר. זיכוי מס זר כפוף לכללים ותקרות; אינו החזר אוטומטי של כל מס שנוכה.", ["הכנסה ומס לפי מדינה וסוג הכנסה", "אישורי ניכוי ותשלום מס זר"], "appendix");
-  if (profile.carriedLosses !== "no") add("1344", "הפסדים מועברים, אם קיימים", "יש לאמת יתרות משנים קודמות ואת סוג ההפסד לפני קיזוז; המנוע עדיין אינו מיישם יתרות אלה.", ["דוחות קודמים ונספחי הפסדים", "שומות ויתרות הפסד מאומתות"], "appendix");
+  if (input.unusedCapitalLoss || profile.carriedLosses !== "no") add("1344", "הפסדים מועברים, אם קיימים", "צרפו אסמכתאות ליתרות הפתיחה, לקיזוז השנה וליתרות הסגירה. יש לבדוק את הדיווח על הפסדי חוץ גם בנספח 1324.", ["דוחות קודמים ונספחי הפסדים", "שומות ויתרות הפסד מאומתות"], "appendix");
   if (input.hasRental) {
     if (input.rentalTrack === "flat10") add("סעיף 122", "דיווח ותשלום שכירות במסלול 10%, בכפוף לתנאים", "קיים גם שירות דיווח נפרד; בחירת מסלול 10% לבדה אינה קביעה שחייבים ב-1301. מועד התשלום הרגיל הוא 31 בינואר בשנה העוקבת; יש לבדוק הוראות עדכניות.", ["חוזים ותקבולים מכל הדירות", "אסמכתאות לתשלום מס", "בדיקת שוכר-משכיר כשמשלמים גם על מגורים"], "attachment", OFFICIAL_SOURCES.rental.url);
     else add("1321", "בדיקת דיווח הכנסה מנכס", input.rentalTrack === "exempt" && !input.rentalPartialExemption

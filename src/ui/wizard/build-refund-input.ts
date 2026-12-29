@@ -90,7 +90,7 @@ export function buildRefundInput(
 ): RefundInput {
   const issues = validateCase(fields, accounts);
   if (issues.length) throw new Error(issues.map((issue) => issue.message).join("\n"));
-  const investment = fields.profiles.investor ? portfolio(accounts) : undefined;
+  const investment = fields.profiles.investor ? portfolio(accounts, fields) : undefined;
   const selfEmployed = selfEmployedFromFields(fields);
   const rental = rentalFromFields(fields);
   // כל 106 שייך למעסיק אחד. את הסכומים הידניים הנוספים מוסיפים רק פעם אחת.

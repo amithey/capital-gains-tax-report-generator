@@ -9,11 +9,10 @@ import { validateCase, type CaseIssue } from "./validate-case";
 /** One preparation path for screen and print: unsupported facts cannot silently disappear. */
 export function prepareFiling(fields: WizardFields, accounts: Reports = []) {
   const issues: CaseIssue[] = validateCase(fields, accounts);
-  filingCoverageIssues(fields.filing, fields.profiles.selfEmployed, fields.profiles.landlord).forEach((message, i) => {
+  filingCoverageIssues(fields.filing, fields.profiles.selfEmployed, fields.profiles.landlord, fields.profiles.investor).forEach((message, i) => {
     issues.push({ field: `coverage.${i}`, step: "filing", message });
   });
-  const unknownInvestmentOrigin = fields.profiles.investor && accounts.some(({ imported }) => imported.kind === "867" && imported.form.dividendGrossIls > 0);
-  if (unknownInvestmentOrigin) issues.push({ field: "dividendEvidence", step: "investor", message: "בדוח 867 יש דיבידנדים, אך מקור ההכנסה והמס שנוכה מהם אינם נקלטים במלואם. נדרש אימות לפני אומדן כולל." });
+  const unknownInvestmentOrigin = fields.profiles.investor && accounts.some(({ imported, bankDividend }) => imported.kind === "867" && imported.form.dividendGrossIls > 0 && !bankDividend?.verified);
   const result = issues.length ? null : computeRefund(buildRefundInput(fields, accounts));
   // ס' 66 לפקודה: בהנחת חישוב נפרד על שכר ממקורות בלתי תלויים.
   // מחברים רק את היתרות החתומות, בלי לאחד מדרגות או להעביר נקודות זיכוי.
@@ -21,6 +20,7 @@ export function prepareFiling(fields: WizardFields, accounts: Reports = []) {
   const partner = partnerInput && computeRefund(partnerInput);
   const household = result && partner ? { partner, balance: result.refundIls + partner.refundIls } : null;
   const rentalTrack = result?.rentalChosenTrack ?? (fields.rentChosenTrack === "auto" ? undefined : fields.rentChosenTrack);
+  const investments = result && fields.profiles.investor ? portfolio(accounts, fields) : null;
   const guide = supportedTaxYears().includes(fields.taxYear) ? buildFormsGuide({
     taxYear: fields.taxYear,
     hasEmployment: fields.profiles.employee,
@@ -28,6 +28,7 @@ export function prepareFiling(fields: WizardFields, accounts: Reports = []) {
     hasSelfEmployment: fields.profiles.selfEmployed,
     hasInvestment: fields.profiles.investor,
     ...(fields.profiles.investor && accounts.length ? { investmentSource: accounts.some(a => a.imported.kind === "flex") ? "flex" as const : "867" as const } : {}),
+    unusedCapitalLoss: Boolean(investments?.remaining),
     investmentOriginUnknown: unknownInvestmentOrigin,
     hasRental: fields.profiles.landlord,
     ...(rentalTrack ? { rentalTrack } : {}),
@@ -37,5 +38,5 @@ export function prepareFiling(fields: WizardFields, accounts: Reports = []) {
     hasSurtax: Boolean(result?.surtaxIls || partner?.surtaxIls),
     partnerHasNoIncome: fields.filing.spouse === "yes" && fields.partner.mode === "none",
   }) : null;
-  return { issues, result, household, guide, investments: result && fields.profiles.investor ? portfolio(accounts) : null };
+  return { issues, result, household, guide, investments };
 }

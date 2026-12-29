@@ -63,7 +63,7 @@ export function computeAnnualReturn(input: AnnualReturnInput): AnnualTaxResult {
   ];
   if (capitalGains.netGainIls < 0) {
     notes.push(
-      `נרשם הפסד הון נטו של ${Math.abs(capitalGains.netGainIls).toFixed(2)} ש"ח. קיזוז הפסדים מול שנים/הכנסות אחרות אינו ממומש ב-MVP.`,
+      `נרשם הפסד הון נטו של ${Math.abs(capitalGains.netGainIls).toFixed(2)} ש"ח. זהו חישוב לחשבון בודד, לפני קיזוזים נוספים בסיכום השנתי.`,
     );
   }
   if (dividends.foreignTaxWithheldIls > dividendGrossTaxIls) {

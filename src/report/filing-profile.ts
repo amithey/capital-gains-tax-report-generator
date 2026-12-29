@@ -54,10 +54,10 @@ export function filingQuestions(business: boolean, rental: boolean): readonly Fi
 const SUPPORTED_WHEN_YES: ReadonlySet<keyof FilingProfile> = new Set(["spouse", "benefits"]);
 
 /** עוצר אומדן כולל כאשר ידוע שחסרה יכולת חישוב; אינו תחליף לבדיקת חובת דיווח. */
-export function filingCoverageIssues(profile: FilingProfile, business: boolean, rental: boolean): string[] {
+export function filingCoverageIssues(profile: FilingProfile, business: boolean, rental: boolean, hasPortfolio = false): string[] {
   const issues: string[] = [];
   for (const q of filingQuestions(business, rental)) {
-    if (q.section === "documents" || q.key === "filingDuty") continue;
+    if ((hasPortfolio && q.key === "carriedLosses" && profile.carriedLosses === "yes") || q.section === "documents" || q.key === "filingDuty") continue;
     const answer = profile[q.key];
     if (answer === "unknown") issues.push(`צריך להשלים: ${q.label}`);
     else if (q.key === "resident" ? answer === "no" : answer === "yes" && !SUPPORTED_WHEN_YES.has(q.key)) {

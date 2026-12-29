@@ -46,7 +46,7 @@ export interface InvestmentTaxInput {
   readonly capitalGainsTaxWithheldIls: number;
   readonly dividendTaxDueIls: number;
   readonly dividendTaxWithheldIls: number;
-  /** ההכנסה החייבת מהשקעות (רווח הון נטו + דיבידנד ברוטו) — לחישוב מס יסף בלבד. */
+  /** ההכנסה החייבת מהשקעות (רווח הון ודיבידנד לאחר קיזוז) — לחישוב מס יסף בלבד. */
   readonly taxableIncomeIls?: number;
 }
 
@@ -375,7 +375,7 @@ export function computeRefund(input: RefundInput): RefundResult {
     warnings.push(...se.warnings);
     notes.push(...se.notes);
   }
-  notes.push("אומדן זה אינו כולל קיזוז הפסדים בין-שנתי ודקויות תקרות הזיכוי. טעון אימות רו\"ח.");
+  notes.push("אומדן זה אינו מאמת את יתרות ההפסדים מול השומות או את כל תקרות הזיכוי. טעון אימות רו\"ח.");
 
   return {
     taxYear: input.taxYear,

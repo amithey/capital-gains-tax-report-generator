@@ -40,6 +40,9 @@ export interface WizardFields {
   certificates: import("@/parsers/certificates").Certificate[];
   partner: PartnerFields;
   filing: FilingProfile;
+  openingDomestic: string;
+  openingForeign: string;
+  openingVerified: boolean;
   profiles: Record<ProfileId, boolean>;
   taxYear: number;
   stepIndex: number;
@@ -81,6 +84,9 @@ export interface WizardFields {
 export const initialFields: WizardFields = {
   certificates: [],
   filing: { ...EMPTY_FILING_PROFILE },
+  openingDomestic: "",
+  openingForeign: "",
+  openingVerified: false,
   partner: { mode: "unknown", income: "", withheld: "", creditPoints: "", pension: "", life: "", donations: "" },
   profiles: { employee: false, selfEmployed: false, investor: false, landlord: false },
   taxYear: 2025,

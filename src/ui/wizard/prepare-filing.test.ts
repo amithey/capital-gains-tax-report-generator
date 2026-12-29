@@ -123,3 +123,25 @@ it("rejects duplicate files and account identifiers, not distinct institutions",
   expect(conflict(accounts, { kind: "867", form: { ...bank.imported.form,
     identity: { accountNumber: "123456", withholdingFileId: "999999999" } } }, "three")).toBeUndefined();
 });
+
+it("requires verified prior balances and applies them only when selected", () => {
+  const carried = { ...investor, filing: { ...filing, carriedLosses: "yes" as const },
+    openingDomestic: "600", openingForeign: "0", openingVerified: true };
+  const base = prepareFiling(investor, [bank]);
+  const p = prepareFiling(carried, [bank]);
+  expect(p.result!.refundIls - base.result!.refundIls).toBeCloseTo(150);
+  expect(p.investments?.priorUsed).toBe(600);
+  for (const patch of [{ openingVerified: false }, { openingForeign: "" }, { openingDomestic: "-1" }, { openingDomestic: "0" }]) {
+    expect(prepareFiling({ ...carried, ...patch }, [bank]).result).toBeNull();
+  }
+  expect(prepareFiling({ ...carried, filing }, [bank]).result).toEqual(base.result);
+});
+it("requires 867 confirmation and includes only additional Israeli withholding", () => {
+  const report = { imported: { ...bank.imported, form: { ...bank.imported.form,
+    dividendGrossIls: 500, offsettableLossesIls: 1200 } }, flex: null };
+  expect(prepareFiling(investor, [report]).result).toBeNull();
+  const p = prepareFiling(investor, [{ ...report, bankDividend: { verified: true, withheld: "125" } }]);
+  expect(p.investments?.dividendOffset).toBe(200);
+  expect(p.result?.investmentTaxWithheldIls).toBe(375);
+  expect(p.result?.investmentTaxLiabilityIls).toBe(75);
+});

@@ -1,4 +1,6 @@
-import { computeFrom867, type AnnualTaxResult } from "@/tax-engine";
+import { getTaxYearConfig } from "@/tax-engine/config";
+import { num, type WizardFields } from "./wizard-state";
+import type { AnnualTaxResult } from "@/tax-engine";
 import { netPortfolio, type AccountTotals } from "@/tax-engine/portfolio";
 import type { ImportResult } from "@/ui/import-file";
 
@@ -8,6 +10,7 @@ export interface InvestmentAccount {
   imported: ImportResult;
   flex: AnnualTaxResult | null;
   substantial: boolean;
+  bankDividend?: { withheld: string; verified: boolean };
 }
 
 export function conflict(accounts: readonly InvestmentAccount[], incoming: ImportResult, sourceId: string) {
@@ -25,20 +28,25 @@ export function conflict(accounts: readonly InvestmentAccount[], incoming: Impor
   }
 }
 
-export type Reports = readonly Pick<InvestmentAccount, "imported" | "flex">[];
+export type Reports = readonly Pick<InvestmentAccount, "imported" | "flex" | "bankDividend">[];
 
-export function portfolio(accounts: Reports) {
-  return netPortfolio(accounts.map(({ imported, flex }): AccountTotals => {
+export function portfolio(accounts: Reports, fields: WizardFields) {
+  const opening = fields.filing.carriedLosses === "yes"
+    ? { domestic: num(fields.openingDomestic), foreign: num(fields.openingForeign) }
+    : undefined;
+  return netPortfolio(accounts.map(({ imported, flex, bankDividend }): AccountTotals => {
     if (imported.kind === "867") {
       const form = imported.form;
       return { year: form.taxYear, foreign: false, gains: form.gainsByRate,
         losses: form.offsettableLossesIls, withheld: form.capitalGainsTaxWithheldIls,
-        dividends: form.dividendGrossIls, dividendNetTax: computeFrom867(form).dividendTaxIls };
+        dividends: form.dividendGrossIls, dividendRate: getTaxYearConfig(form.taxYear).capitalGains.individualRate,
+        dividendWithheld: form.dividendGrossIls ? num(bankDividend?.withheld) : 0 };
     }
     if (!flex) throw new Error("חסר חישוב ברוקר");
     return { year: flex.taxYear, foreign: true,
       gains: [{ rate: flex.capitalGainsRate, amountIls: flex.capitalGains.totalGainsIls }],
       losses: flex.capitalGains.totalLossesIls, withheld: 0,
-      dividends: flex.dividends.grossDividendIls, dividendNetTax: flex.dividendNetTaxIls };
-  }));
+      dividends: flex.dividends.grossDividendIls, dividendRate: flex.capitalGainsRate,
+      dividendWithheld: flex.dividends.foreignTaxWithheldIls };
+  }), opening);
 }

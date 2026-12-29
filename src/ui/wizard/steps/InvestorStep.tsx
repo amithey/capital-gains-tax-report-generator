@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { parseManualRatesCsv } from "@/rates";
 import { computeFrom867, type Form867TaxResult } from "@/tax-engine";
+import { Field } from "../Field";
 import { Upload106 } from "../Upload106";
 import type { InvestmentAccount } from "../investments";
 import { computeReport } from "@/ui/compute-report";
@@ -31,7 +32,7 @@ export function InvestorStep() {
 function AccountReport({ account }: { account: InvestmentAccount }) {
   const { fields, setAccounts } = useWizard();
   const { imported, flex: flexResult } = account;
-  function patch(change: Partial<Pick<InvestmentAccount, "flex" | "substantial">>) {
+  function patch(change: Partial<Pick<InvestmentAccount, "flex" | "substantial" | "bankDividend">>) {
     setAccounts(rows => rows.map(r => r.sourceId === account.sourceId ? { ...r, ...change } : r));
   }
   // החלפת קובץ או יציאה מהשלב מבטלות תוצאה שעדיין בתהליך עיבוד.
@@ -73,7 +74,20 @@ function AccountReport({ account }: { account: InvestmentAccount }) {
     <div className="space-y-5">
       {/* מסלול 867 — ברוקר ישראלי */}
       {imported?.kind === "867" && form867Result && (
-        <ReportView867 form={imported.form} result={form867Result} />
+        <>
+          <ReportView867 form={imported.form} result={form867Result} />
+          {imported.form.dividendGrossIls > 0 && <div className="space-y-3 rounded-lg bg-teal-50 p-4 text-sm">
+            <Field label="מס נוסף שנוכה בישראל מהדיבידנד (₪)" value={account.bankDividend?.withheld ?? ""}
+              hint="רק ניכוי שלא נכלל במס שנקלט למעלה. אם כל המס כבר נכלל או שלא נוכה מס, הזינו 0."
+              onChange={withheld => patch({ bankDividend: { withheld, verified: false } })} />
+            <label className="flex items-start gap-2">
+              <input type="checkbox" checked={account.bankDividend?.verified ?? false}
+                onChange={e => patch({ bankDividend: { withheld: account.bankDividend?.withheld ?? "", verified: e.target.checked } })} />
+              בדקתי מול 867: כל הדיבידנדים כאן מניירות ישראליים בשיעור רגיל של 25%, לא מעסק. הברוטו וההפסדים לפני קיזוז נכונים, ואין כפל ניכוי או מס זר.
+            </label>
+            <p>אם הפרטים שונים, השאירו את הסימון ריק. נדרשת בדיקה נפרדת.</p>
+          </div>}
+        </>
       )}
 
       {/* מסלול Flex — ברוקר זר */}

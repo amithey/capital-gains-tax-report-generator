@@ -17,7 +17,13 @@ export function PortfolioSummary({ data }: { data: Portfolio }) {
       </table>
     </div>
     <p className="rounded-md bg-teal-50 p-3 font-semibold text-teal-950">קוזזו {ils(data.used)} · רווח שנותר חייב במס: {ils(data.net)} · מס רווחי הון לפני זיכויים אישיים: {ils(data.input.capitalGainsTaxDueIls)}</p>
-    {data.remaining > 0 && <p>יתרת הפסד שלא נוצלה: {ils(data.remaining)}. לא חושבה העברה לשנה אחרת.</p>}
+    <p>הפסד השנה שקוזז מול רווחי הון: {ils(data.losses - data.remaining - data.dividendOffset)} · מול דיבידנדים: {ils(data.dividendOffset)}</p>
+    {data.dividendGross > 0 && <>
+      <p>דיבידנד ברוטו: {ils(data.dividendGross)} · אחרי קיזוז: {ils(data.dividendTaxable)} · זיכוי מס זר: {ils(data.foreignCredit)}</p>
+      <p>מס דיבידנד לאחר זיכוי זר: {ils(data.input.dividendTaxDueIls)} · ניכוי נוסף בישראל: {ils(data.input.dividendTaxWithheldIls)}</p>
+    </>}
+    {data.opening.domestic + data.opening.foreign > 0 && <p>יתרות פתיחה: ישראל {ils(data.opening.domestic)}, חו״ל {ils(data.opening.foreign)} · קוזז משנים קודמות מול רווחי הון: {ils(data.priorUsed)}</p>}
+    {(data.remaining + data.priorForeignLeft + data.priorDomesticLeft > 0) && <p>יתרות שלא נוצלו לבדיקה בדוח השנתי: ישראל {ils(data.domesticRemaining + data.priorDomesticLeft)} · חו״ל {ils(data.foreignRemaining + data.priorForeignLeft)}. לא בוצעה העברה אוטומטית לשנה הבאה.</p>}
     <p>האומדן מניח שנכסי IBKR הם נכסי חוץ ושנתוני 867 מתייחסים לנכסים בישראל. במקרה של תמהיל אחר, ריבית או העברת ניירות בין חשבונות נדרשת בדיקה נפרדת.</p>
   </section>;
 }

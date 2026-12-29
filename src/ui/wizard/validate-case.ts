@@ -95,12 +95,24 @@ export function validateCase(fields: WizardFields, accounts: Reports = []): Case
     for (const key of ["rentMortgageInterest", "rentRepairs", "rentManagement", "rentInsurance", "rentOther", "rentDepreciationBasis"] as const) check(key, fields[key], "הוצאות ובסיס פחת בשכירות", "rental", false);
   }
   if (fields.profiles.investor) {
+    if (fields.filing.carriedLosses === "yes") {
+      const balances = [fields.openingDomestic, fields.openingForeign].map(parseNumericEntry);
+      if (balances.some(v => v.status !== "entered") || !balances.some(v => v.status === "entered" && v.value > 0) || !fields.openingVerified) {
+        add("opening", "filing", "השלימו יתרות הפסד מועבר בארץ ובחו״ל (0 אם אין באחד מהם) ואשרו את הדיווח הקודם. יתרה שאינה נתמכת דורשת בדיקה.");
+      }
+    }
     if (!accounts.length) add("investment", "investor", "בחרתם השקעות: העלו דוח לפני חישוב האומדן.");
-    accounts.forEach(({ imported, flex }, index) => {
+    accounts.forEach(({ imported, flex, bankDividend }, index) => {
       const issue = (key: string, message: string) => accounts.length === 1
         ? add(key, "investor", message)
         : add(key + "." + index, "investor", "דוח " + (index + 1) + ": " + message);
       if (imported.kind === "867") {
+        if (imported.form.dividendGrossIls > 0) {
+          const tax = parseNumericEntry(bankDividend?.withheld ?? "");
+          if (!bankDividend?.verified || tax.status !== "entered" || tax.value > imported.form.dividendGrossIls) {
+            issue("dividendEvidence", "אשרו בשלב שוק ההון את מקור הדיבידנד בטופס 867 ואת סכום המס הנוסף שנוכה ממנו.");
+          }
+        }
         if (imported.form.taxYear !== fields.taxYear) issue("investmentYear", `דוח ההשקעות הוא לשנת ${imported.form.taxYear}, אך התיק לשנת ${fields.taxYear}. יש להתאים את השנה או את הדוח.`);
         if (imported.form.warnings.length) issue("investmentWarnings", "דוח ההשקעות כולל אזהרות חילוץ. נדרש אימות הנתונים לפני חישוב מאוחד.");
       } else {
@@ -113,8 +125,8 @@ export function validateCase(fields: WizardFields, accounts: Reports = []): Case
         }
       }
     });
-    if (accounts.length && !issues.some(i => i.step === "investor") && supportedTaxYears().includes(fields.taxYear) && portfolio(accounts).needsReview) {
-      add("lossDividend", "investor", "נותר הפסד שעשוי להתקזז מול דיבידנדים. יש לבדוק את סדר הקיזוז והזיכוי הזר עם רואה חשבון.");
+    if (accounts.length && !issues.some(i => i.step === "investor" || i.field === "opening") && supportedTaxYears().includes(fields.taxYear) && portfolio(accounts, fields).needsReview) {
+      add("lossDividend", "investor", "שיעור המס על הדיבידנד מעל השיעור הרגיל. נדרשת בדיקה אם ההפסד נוצר באותו נייר ערך.");
     }
   }
   return issues;

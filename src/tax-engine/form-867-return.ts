@@ -62,7 +62,7 @@ export function computeFrom867(form: Form867): Form867TaxResult {
   ];
   const warnings: string[] = [...form.warnings];
   if (remainingLoss > 0) {
-    notes.push(`נותר הפסד בר-קיזוז של ${remainingLoss.toFixed(2)} ש"ח שלא קוזז (להעברה לשנים הבאות; לא ממומש ב-MVP).`);
+    notes.push(`נותר הפסד בר-קיזוז של ${remainingLoss.toFixed(2)} ש"ח לפני קיזוזים נוספים בסיכום השנתי.`);
   }
   if (form.dividendGrossIls > 0) {
     warnings.push("מס זר שנוכה על דיבידנד לא חולץ מעמוד הדיבידנד; ייתכן שמגיע זיכוי מס זר שיקטין את מס הדיבידנד.");
