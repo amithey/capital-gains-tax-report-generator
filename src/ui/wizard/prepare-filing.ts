@@ -1,21 +1,20 @@
 import { computeRefund, supportedTaxYears } from "@/tax-engine";
-import type { AnnualTaxResult } from "@/tax-engine";
 import { buildFormsGuide } from "@/report/forms-guide";
 import { filingCoverageIssues } from "@/report/filing-profile";
-import type { ImportResult } from "@/ui/import-file";
+import { portfolio, type Reports } from "./investments";
 import type { WizardFields } from "./wizard-state";
 import { buildRefundInput, partnerSalaryInput } from "./build-refund-input";
 import { validateCase, type CaseIssue } from "./validate-case";
 
 /** One preparation path for screen and print: unsupported facts cannot silently disappear. */
-export function prepareFiling(fields: WizardFields, imported: ImportResult | null, flex: AnnualTaxResult | null) {
-  const issues: CaseIssue[] = validateCase(fields, imported, flex);
+export function prepareFiling(fields: WizardFields, accounts: Reports = []) {
+  const issues: CaseIssue[] = validateCase(fields, accounts);
   filingCoverageIssues(fields.filing, fields.profiles.selfEmployed, fields.profiles.landlord).forEach((message, i) => {
     issues.push({ field: `coverage.${i}`, step: "filing", message });
   });
-  const unknownInvestmentOrigin = fields.profiles.investor && imported?.kind === "867" && imported.form.dividendGrossIls > 0;
+  const unknownInvestmentOrigin = fields.profiles.investor && accounts.some(({ imported }) => imported.kind === "867" && imported.form.dividendGrossIls > 0);
   if (unknownInvestmentOrigin) issues.push({ field: "dividendEvidence", step: "investor", message: "בדוח 867 יש דיבידנדים, אך מקור ההכנסה והמס שנוכה מהם אינם נקלטים במלואם. נדרש אימות לפני אומדן כולל." });
-  const result = issues.length ? null : computeRefund(buildRefundInput(fields, imported, flex));
+  const result = issues.length ? null : computeRefund(buildRefundInput(fields, accounts));
   // ס' 66 לפקודה: בהנחת חישוב נפרד על שכר ממקורות בלתי תלויים.
   // מחברים רק את היתרות החתומות, בלי לאחד מדרגות או להעביר נקודות זיכוי.
   const partnerInput = result && partnerSalaryInput(fields);
@@ -28,7 +27,7 @@ export function prepareFiling(fields: WizardFields, imported: ImportResult | nul
     employerCount: fields.employers.length,
     hasSelfEmployment: fields.profiles.selfEmployed,
     hasInvestment: fields.profiles.investor,
-    ...(fields.profiles.investor && imported ? { investmentSource: imported.kind } : {}),
+    ...(fields.profiles.investor && accounts.length ? { investmentSource: accounts.some(a => a.imported.kind === "flex") ? "flex" as const : "867" as const } : {}),
     investmentOriginUnknown: unknownInvestmentOrigin,
     hasRental: fields.profiles.landlord,
     ...(rentalTrack ? { rentalTrack } : {}),
@@ -38,5 +37,5 @@ export function prepareFiling(fields: WizardFields, imported: ImportResult | nul
     hasSurtax: Boolean(result?.surtaxIls || partner?.surtaxIls),
     partnerHasNoIncome: fields.filing.spouse === "yes" && fields.partner.mode === "none",
   }) : null;
-  return { issues, result, household, guide };
+  return { issues, result, household, guide, investments: result && fields.profiles.investor ? portfolio(accounts) : null };
 }

@@ -24,10 +24,10 @@ describe("customer tax withholding", () => {
   });
   it("requires an explicit zero or amount in the wizard", () => {
     const fields = { ...initialFields, profiles: { ...initialFields.profiles, selfEmployed: true }, seRevenue: "100000", seAdvances: "2000" };
-    expect(validateCase(fields, null, null).map((issue) => issue.field)).toContain("seCustomerWithheld");
-    expect(validateCase({ ...fields, seCustomerWithheld: "0" }, null, null)).toEqual([]);
-    const input = buildRefundInput({ ...fields, seCustomerWithheld: "3,000" }, null, null);
+    expect(validateCase(fields).map((issue) => issue.field)).toContain("seCustomerWithheld");
+    expect(validateCase({ ...fields, seCustomerWithheld: "0" })).toEqual([]);
+    const input = buildRefundInput({ ...fields, seCustomerWithheld: "3,000" });
     expect(input.selfEmployed?.customerWithheldIls).toBe(3000);
-    expect(buildRefundInput({ ...fields, profiles: { ...initialFields.profiles, employee: true }, employers: [{ name: "", income: "100000", withheld: "0" }], seCustomerWithheld: "3000" }, null, null).selfEmployed).toBeUndefined();
+    expect(buildRefundInput({ ...fields, profiles: { ...initialFields.profiles, employee: true }, employers: [{ name: "", income: "100000", withheld: "0" }], seCustomerWithheld: "3000" }).selfEmployed).toBeUndefined();
   });
 });

@@ -53,7 +53,7 @@ export function ProfileSelectStep() {
         </summary>
         <dl className="mt-3 space-y-3 leading-6 text-slate-600">
           <div><dt className="font-bold">שכר, עסק ושכירות</dt><dd>אפשר להעלות טופס 106 לכל מעסיק של המגיש/ה או להזין ידנית. נתוני בן או בת הזוג, עסק ושכירות מוזנים ידנית. לזוג עם שכר ממקורות נפרדים מכינים את טופסי שני בני הזוג.</dd></div>
-          <div><dt className="font-bold">שוק ההון</dt><dd>אפשר להעלות דוח אחד, טופס 867 נתמך ב־PDF או Flex Query ב־XML. אין תמיכה באיחוד חשבונות או ב־Activity CSV.</dd></div>
+          <div><dt className="font-bold">שוק ההון</dt><dd>אפשר לשלב כמה טופסי 867 נתמכים ב־PDF ודוחות IBKR Flex ב־XML. דוח מלא אחד לכל חשבון. אין תמיכה ב־Activity CSV.</dd></div>
           <div><dt className="font-bold">פנסיה וביטוח לאומי</dt><dd>בשלב בדיקת התיק מזינים סכומים חייבים ומס שנוכה מאישורי השנה, בלי לספור שוב תשלום שנכלל במשכורת.</dd></div>
           <div><dt className="font-bold">מקרים שדורשים בדיקה</dt><dd>פרישה, הפסדים מועברים, מס שבח והכנסות חוץ נוספות מחייבים בדיקה נפרדת. תקבלו רשימת מסמכים בלי אומדן כולל.</dd></div>
         </dl>

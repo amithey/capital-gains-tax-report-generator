@@ -37,8 +37,8 @@ describe("annual certificates", () => {
       fields = { ...fields, ...addCertificate(fields, row) };
       expect(addCertificate(fields, row)).toEqual({});
     }
-    expect(buildRefundInput(fields, null, null)).toMatchObject({ otherIncome: { taxableIls: 2000, withheldIls: 100 }, credits: { donationsIls: 1000 } });
-    expect(buildRefundInput({ ...fields, otherIncome: "200", otherWithheld: "10" }, null, null).otherIncome).toEqual({ taxableIls: 2200, withheldIls: 110 });
-    expect(() => buildRefundInput({ ...fields, otherIncome: "500" }, null, null)).toThrow();
+    expect(buildRefundInput(fields)).toMatchObject({ otherIncome: { taxableIls: 2000, withheldIls: 100 }, credits: { donationsIls: 1000 } });
+    expect(buildRefundInput({ ...fields, otherIncome: "200", otherWithheld: "10" }).otherIncome).toEqual({ taxableIls: 2200, withheldIls: 110 });
+    expect(() => buildRefundInput({ ...fields, otherIncome: "500" })).toThrow();
   });
 });

@@ -25,44 +25,44 @@ describe("numeric entry states", () => {
 });
 
 describe("annual case gate", () => {
-  it("does not treat an empty case as a zero refund", () => expect(validateCase(initialFields, null, null).length).toBeGreaterThan(0));
-  it("accepts complete salary with explicit zero withholding", () => expect(validateCase(employee(), null, null)).toEqual([]));
+  it("does not treat an empty case as a zero refund", () => expect(validateCase(initialFields).length).toBeGreaterThan(0));
+  it("accepts complete salary with explicit zero withholding", () => expect(validateCase(employee())).toEqual([]));
   it("blocks withheld tax without income at the calculation boundary", () => {
     const fields = employee({ employers: [{ name: "", income: "", withheld: "10000" }] });
-    expect(validateCase(fields, null, null).some((i) => i.field === "employers.0.income")).toBe(true);
-    expect(() => buildRefundInput(fields, null, null)).toThrow();
+    expect(validateCase(fields).some((i) => i.field === "employers.0.income")).toBe(true);
+    expect(() => buildRefundInput(fields)).toThrow();
   });
-  it("blocks income without withholding", () => expect(validateCase(employee({ employers: [{ name: "", income: "10000", withheld: "" }] }), null, null).length).toBeGreaterThan(0));
-  it("does not silently discard a second blank employer", () => expect(validateCase(employee({ employers: [...employee().employers, { name: "", income: "", withheld: "" }] }), null, null).length).toBe(2));
-  it("blocks malformed optional credits", () => expect(validateCase(employee({ donations: "abc" }), null, null).some((i) => i.field === "donations")).toBe(true));
-  it("rejects unsupported years", () => expect(validateCase(employee({ taxYear: 2000 }), null, null).some((i) => i.field === "taxYear")).toBe(true));
+  it("blocks income without withholding", () => expect(validateCase(employee({ employers: [{ name: "", income: "10000", withheld: "" }] })).length).toBeGreaterThan(0));
+  it("does not silently discard a second blank employer", () => expect(validateCase(employee({ employers: [...employee().employers, { name: "", income: "", withheld: "" }] })).length).toBe(2));
+  it("blocks malformed optional credits", () => expect(validateCase(employee({ donations: "abc" })).some((i) => i.field === "donations")).toBe(true));
+  it("rejects unsupported years", () => expect(validateCase(employee({ taxYear: 2000 })).some((i) => i.field === "taxYear")).toBe(true));
   it("requires the selected investment document", () => {
     const fields = employee({ profiles: { ...employee().profiles, investor: true } });
-    expect(validateCase(fields, null, null).some((i) => i.field === "investment")).toBe(true);
+    expect(validateCase(fields).some((i) => i.field === "investment")).toBe(true);
   });
   it("blocks a different-year 867", () => {
     const fields = employee({ taxYear: 2024, profiles: { ...employee().profiles, investor: true } });
-    expect(() => buildRefundInput(fields, report, null)).toThrow();
-    expect(validateCase({ ...fields, taxYear: 2025 }, report, null)).toEqual([]);
+    expect(() => buildRefundInput(fields, [{ imported: report, flex: null }])).toThrow();
+    expect(validateCase({ ...fields, taxYear: 2025 }, [{ imported: report, flex: null }])).toEqual([]);
   });
-  it("excludes stored investment after profile deselection", () => expect(buildRefundInput(employee(), report, null).investment).toBeUndefined());
+  it("excludes stored investment after profile deselection", () => expect(buildRefundInput(employee(), [{ imported: report, flex: null }]).investment).toBeUndefined());
   it("requires Flex calculation and checks its year", () => {
     const fields = employee({ taxYear: 2024, profiles: { ...employee().profiles, investor: true } });
-    expect(validateCase(fields, flexImport, null).some((i) => i.field === "investmentCalculation")).toBe(true);
-    expect(validateCase(fields, flexImport, flexResult).map((i) => i.field)).toEqual(["investmentPeriod", "investmentYear"]);
-    expect(validateCase({ ...fields, taxYear: 2025 }, flexImport, flexResult)).toEqual([]);
+    expect(validateCase(fields, [{ imported: flexImport, flex: null }]).some((i) => i.field === "investmentCalculation")).toBe(true);
+    expect(validateCase(fields, [{ imported: flexImport, flex: flexResult }]).map((i) => i.field)).toEqual(["investmentPeriod", "investmentYear"]);
+    expect(validateCase({ ...fields, taxYear: 2025 }, [{ imported: flexImport, flex: flexResult }])).toEqual([]);
   });
   it("excludes hidden employee credits", () => {
     const fields = employee({ taxYear: 2025, profiles: { employee: false, investor: true, landlord: false, selfEmployed: false }, pension: "999999", donations: "abc" });
-    expect(buildRefundInput(fields, report, null).credits).toEqual({});
+    expect(buildRefundInput(fields, [{ imported: report, flex: null }]).credits).toEqual({});
   });
   it("requires business revenue and advances", () => {
     const fields = employee({ profiles: { ...employee().profiles, selfEmployed: true } });
-    expect(validateCase(fields, null, null).map((i) => i.field)).toEqual(["seRevenue", "seAdvances", "seCustomerWithheld"]);
+    expect(validateCase(fields).map((i) => i.field)).toEqual(["seRevenue", "seAdvances", "seCustomerWithheld"]);
   });
   it.each(["0", "13", "1.5", "abc", ""])("rejects rental month value %j", (rentMonths) => {
     const fields = employee({ profiles: { ...employee().profiles, landlord: true }, rentMonthly: "4000", rentTaxPaid: "0", rentMonths });
-    expect(validateCase(fields, null, null).some((i) => i.field.startsWith("rentMonths"))).toBe(true);
+    expect(validateCase(fields).some((i) => i.field.startsWith("rentMonths"))).toBe(true);
   });
 });
 

@@ -1,7 +1,7 @@
 import { isIncome, labels } from "@/parsers/certificates";
-import { supportedTaxYears, type AnnualTaxResult } from "@/tax-engine";
+import { supportedTaxYears } from "@/tax-engine";
 import { hasActivityInYear } from "@/ui/compute-report";
-import type { ImportResult } from "@/ui/import-file";
+import { portfolio, type Reports } from "./investments";
 import type { StepId, WizardFields } from "./wizard-state";
 
 export type NumericEntry = { status: "missing" } | { status: "invalid" } | { status: "entered"; value: number };
@@ -19,7 +19,7 @@ export function parseNumericEntry(raw: string): NumericEntry {
 
 export interface CaseIssue { field: string; step: StepId; message: string }
 
-export function validateCase(fields: WizardFields, imported: ImportResult | null, flex: AnnualTaxResult | null): CaseIssue[] {
+export function validateCase(fields: WizardFields, accounts: Reports = []): CaseIssue[] {
   const issues: CaseIssue[] = [];
   const add = (field: string, step: StepId, message: string) => issues.push({ field, step, message });
   const check = (field: string, raw: string, label: string, step: StepId, required = true, max?: number, integer = false) => {
@@ -95,18 +95,26 @@ export function validateCase(fields: WizardFields, imported: ImportResult | null
     for (const key of ["rentMortgageInterest", "rentRepairs", "rentManagement", "rentInsurance", "rentOther", "rentDepreciationBasis"] as const) check(key, fields[key], "הוצאות ובסיס פחת בשכירות", "rental", false);
   }
   if (fields.profiles.investor) {
-    if (!imported) add("investment", "investor", "בחרתם השקעות: העלו דוח לפני חישוב האומדן.");
-    else if (imported.kind === "867") {
-      if (imported.form.taxYear !== fields.taxYear) add("investmentYear", "investor", `דוח ההשקעות הוא לשנת ${imported.form.taxYear}, אך התיק לשנת ${fields.taxYear}. יש להתאים את השנה או את הדוח.`);
-      if (imported.form.warnings.length) add("investmentWarnings", "investor", "דוח ההשקעות כולל אזהרות חילוץ. נדרש אימות הנתונים לפני חישוב מאוחד.");
-    } else {
-      if (!hasActivityInYear(imported.activity, fields.taxYear)) add("investmentPeriod", "investor", "אין פעילות בדוח הברוקר לשנת התיק. בדקו את השנה ואת הדוח.");
-      if (imported.activity.warnings.length) add("importWarnings", "investor", "בדוח הברוקר יש אזהרות קריאה שיש לבדוק לפני חישוב מאוחד.");
-      if (!flex) add("investmentCalculation", "investor", "יש להשלים את חישוב דוח הברוקר הזר, כולל שערי החליפין.");
-      else {
-        if (flex.taxYear !== fields.taxYear) add("investmentYear", "investor", "תוצאת הברוקר הזר שייכת לשנה אחרת. חשבו מחדש לשנת התיק.");
-        if (flex.warnings.length) add("investmentWarnings", "investor", "חישוב הברוקר הזר כולל אזהרות שיש לבדוק לפני חישוב מאוחד.");
+    if (!accounts.length) add("investment", "investor", "בחרתם השקעות: העלו דוח לפני חישוב האומדן.");
+    accounts.forEach(({ imported, flex }, index) => {
+      const issue = (key: string, message: string) => accounts.length === 1
+        ? add(key, "investor", message)
+        : add(key + "." + index, "investor", "דוח " + (index + 1) + ": " + message);
+      if (imported.kind === "867") {
+        if (imported.form.taxYear !== fields.taxYear) issue("investmentYear", `דוח ההשקעות הוא לשנת ${imported.form.taxYear}, אך התיק לשנת ${fields.taxYear}. יש להתאים את השנה או את הדוח.`);
+        if (imported.form.warnings.length) issue("investmentWarnings", "דוח ההשקעות כולל אזהרות חילוץ. נדרש אימות הנתונים לפני חישוב מאוחד.");
+      } else {
+        if (!hasActivityInYear(imported.activity, fields.taxYear)) issue("investmentPeriod", "אין פעילות בדוח הברוקר לשנת התיק. בדקו את השנה ואת הדוח.");
+        if (imported.activity.warnings.length) issue("importWarnings", "בדוח הברוקר יש אזהרות קריאה שיש לבדוק לפני חישוב מאוחד.");
+        if (!flex) issue("investmentCalculation", "יש להשלים את חישוב דוח הברוקר הזר, כולל שערי החליפין.");
+        else {
+          if (flex.taxYear !== fields.taxYear) issue("investmentYear", "תוצאת הברוקר הזר שייכת לשנה אחרת. חשבו מחדש לשנת התיק.");
+          if (flex.warnings.length) issue("investmentWarnings", "חישוב הברוקר הזר כולל אזהרות שיש לבדוק לפני חישוב מאוחד.");
+        }
       }
+    });
+    if (accounts.length && !issues.some(i => i.step === "investor") && supportedTaxYears().includes(fields.taxYear) && portfolio(accounts).needsReview) {
+      add("lossDividend", "investor", "נותר הפסד שעשוי להתקזז מול דיבידנדים. יש לבדוק את סדר הקיזוז והזיכוי הזר עם רואה חשבון.");
     }
   }
   return issues;

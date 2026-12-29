@@ -37,3 +37,6 @@ export function supportedTaxYears(): number[] {
     .map(Number)
     .sort((a, b) => b - a);
 }
+
+// הנחת אומדן: בתוך קבוצת הקיזוז נעדיף את שיעור המס הגבוה. לא חובה חוקית.
+export const lossOffsetOrder = (a: { rate: number }, b: { rate: number }) => b.rate - a.rate;

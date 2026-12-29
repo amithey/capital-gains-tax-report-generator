@@ -76,6 +76,7 @@ export interface DividendLine {
  * החזר/חבות סופי לשכיר. `notes` מתעד מה כלול ומה חסר.
  */
 export interface AnnualTaxResult {
+  readonly capitalGainsRate: number;
   readonly taxYear: number;
   readonly capitalGains: CapitalGainsResult;
   readonly dividends: DividendsResult;

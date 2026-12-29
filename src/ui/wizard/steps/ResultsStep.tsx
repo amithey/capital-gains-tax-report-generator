@@ -4,12 +4,13 @@ import { HouseholdSummary } from "../HouseholdSummary";
 import { RefundView } from "@/ui/RefundView";
 import { useWizard } from "../wizard-state";
 import { FormsChecklist } from "../FormsChecklist";
+import { PortfolioSummary } from "../PortfolioSummary";
 import { PrintableSummary } from "../PrintableSummary";
 import { prepareFiling } from "../prepare-filing";
 
 export function ResultsStep() {
-  const { fields, imported, flexResult, steps, dispatch } = useWizard();
-  const { issues, result, household, guide } = useMemo(() => prepareFiling(fields, imported, flexResult), [fields, imported, flexResult]);
+  const { fields, accounts, steps, dispatch } = useWizard();
+  const { issues, result, household, guide, investments } = useMemo(() => prepareFiling(fields, accounts), [fields, accounts]);
   return <>
     <div className="space-y-6 print:hidden">
       {result && household ? <>
@@ -27,6 +28,7 @@ export function ResultsStep() {
           }}>חזרה לפרטים הרלוונטיים</button>
         </li>)}</ul>
       </section>}
+      {investments && <PortfolioSummary data={investments} />}
       {guide && <>
         <section className="space-y-3">
           <h3 className="text-lg font-bold">תיק ההכנה שלכם</h3>
@@ -37,6 +39,6 @@ export function ResultsStep() {
       </>}
       <p className="text-xs">אינו מהווה ייעוץ מס; יש לאמת מול רואה חשבון.</p>
     </div>
-    {guide ? <PrintableSummary household={household} result={result} guide={guide} issues={issues.map((issue) => issue.message)} /> : <p className="hidden print:block">לא ניתן להפיק תיק לשנת מס שאינה נתמכת. אינו מהווה ייעוץ מס; יש לאמת מול רואה חשבון.</p>}
+    {guide ? <PrintableSummary investments={investments} household={household} result={result} guide={guide} issues={issues.map((issue) => issue.message)} /> : <p className="hidden print:block">לא ניתן להפיק תיק לשנת מס שאינה נתמכת. אינו מהווה ייעוץ מס; יש לאמת מול רואה חשבון.</p>}
   </>;
 }

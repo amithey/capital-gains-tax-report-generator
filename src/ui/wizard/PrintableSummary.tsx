@@ -5,6 +5,7 @@ import type { FormsGuide } from "@/report/forms-guide";
 import { DISCLAIMER_FULL } from "@/report/disclaimer";
 import { ils } from "@/ui/format";
 import { HouseholdSummary, type Household } from "./HouseholdSummary";
+import { PortfolioSummary, type Portfolio } from "./PortfolioSummary";
 import { FormsChecklist } from "./FormsChecklist";
 
 /**
@@ -13,7 +14,7 @@ import { FormsChecklist } from "./FormsChecklist";
  * בחרנו בהדפסת דפדפן ולא בספריית PDF כי התמיכה בעברית/RTL בספריות JS חלשה,
  * וכך אין תלות נוספת והפלט זהה לתצוגה.
  */
-export function PrintableSummary({ result, guide, issues = [], household }: { household: Household | null; result: RefundResult | null; guide: FormsGuide; issues?: readonly string[] }) {
+export function PrintableSummary({ result, guide, issues = [], household, investments }: { investments: Portfolio | null; household: Household | null; result: RefundResult | null; guide: FormsGuide; issues?: readonly string[] }) {
   if (!result) return <div className="hidden print:block" dir="rtl">
     <h1 className="text-xl font-bold">תיק הכנה להחזר מס - שנת {guide.taxYear}</h1>
     <p className="my-3 font-semibold">אין אומדן כולל: חסרים נתונים או נדרש חישוב שאינו נתמך. מסמך זה אינו דוח רשמי להגשה.</p>
@@ -54,6 +55,7 @@ export function PrintableSummary({ result, guide, issues = [], household }: { ho
         </section>
       )}
 
+      {investments && <PortfolioSummary data={investments} />}
       {!household && <div className="mt-4 border border-slate-300 p-4 text-center">
         <div className="text-sm">{refund ? "אומדן החזר המס" : "אומדן חבות מס נוספת"}</div>
         <div className="text-3xl font-bold tabular-nums">{ils(Math.abs(result.refundIls))}</div>

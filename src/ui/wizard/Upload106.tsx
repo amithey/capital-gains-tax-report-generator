@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, FileCheck2, FileUp, LoaderCircle, PencilLine, X } from "lucide-react";
 import { amountKeys, fields106, Form106Error } from "@/parsers/form-106/parse-106";
 import { extract, kinds, readBatch, type BatchItem, type DocumentKind } from "./document-batch";
+import { conflict } from "./investments";
 import type { ImportResult } from "@/ui/import-file";
 import { labels, isIncome, type Certificate } from "@/parsers/certificates";
 import { addCertificate } from "./certificate-input";
@@ -20,8 +21,8 @@ interface Review {
   unknownYear: boolean;
 }
 
-export function Upload106({ start = false }: { start?: boolean }) {
-  const { fields, dispatch, imported, setImported, setFlexResult, setImportedFileName } = useWizard();
+export function Upload106({ start = false, investmentsOnly = false }: { start?: boolean; investmentsOnly?: boolean }) {
+  const { fields, dispatch, accounts, setAccounts } = useWizard();
   const fileInput = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef<AbortController | null>(null);
@@ -33,7 +34,7 @@ export function Upload106({ start = false }: { start?: boolean }) {
   const [accepted, setAccepted] = useState(0);
   const current = batch[index];
   const source = current && "source" in current ? current.source : null;
-  const kind = start ? override ?? source?.kind : "salary";
+  const kind = investmentsOnly ? source?.kind === "flex" ? "flex" : "bank" : start ? override ?? source?.kind : "salary";
   const [extra, setExtra] = useState<(Certificate & Pick<Review, "warnings" | "unknownYear" | "scanned">) | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [message, setMessage] = useState("");
@@ -100,12 +101,15 @@ export function Upload106({ start = false }: { start?: boolean }) {
       const result = extract(source, kind, fields.taxYear);
       if (result.type === "salary") setReview(result.review);
       else if (result.type === "certificate") setExtra(result.extra);
-      else if (imported) setMessage("כבר יש דוח השקעות בתיק. כרגע ניתן לחשב דוח אחד בלבד. הדוח הקיים לא הוחלף.");
-      else setInvestment(result.investment);
+      else {
+        const problem = conflict(accounts, result.investment, source.sourceId);
+        if (problem) setMessage(problem);
+        else setInvestment(result.investment);
+      }
     } catch (error) {
       setMessage(error instanceof Form106Error ? error.message : "לא ניתן לחלץ את הנתונים מהמסמך. בדקו את הסוג או דלגו.");
     }
-  }, [current, kind, fields, imported]);
+  }, [current, kind, fields, accounts]);
 
   function advance(approved: boolean) {
     setVerified(false);
@@ -137,10 +141,8 @@ export function Upload106({ start = false }: { start?: boolean }) {
   }
   function approve() {
     if (invalid || !verified) return;
-    if (investment) {
-      setImported(investment);
-      setImportedFileName(current?.name ?? null);
-      setFlexResult(null);
+    if (investment && source) {
+      setAccounts(previous => [...previous, { imported: investment, sourceId: source.sourceId, name: source.name, flex: null, substantial: false }]);
       dispatch({ type: "set", patch: { profiles: { ...fields.profiles, investor: true } } });
       advance(true);
       return;
@@ -163,24 +165,24 @@ export function Upload106({ start = false }: { start?: boolean }) {
       onDragLeave={() => setDragging(false)}
       onDrop={event => { event.preventDefault(); setDragging(false); void select(event.dataTransfer.files); }}>
       <div className="min-w-0 flex-1 basis-48">
-        <p className="font-bold text-teal-950">{start ? "העלאה וזיהוי אוטומטי" : "טופס 106 מהמעסיק"}</p>
-        <p className="text-xs text-slate-600">{start ? "106, ביטוח לאומי, פנסיה, תרומות, 867 ו־IBKR" : "PDF או צילום JPG / PNG עד 15MB"}</p>
+        <p className="font-bold text-teal-950">{investmentsOnly ? "הוספת דוחות השקעות" : start ? "העלאה וזיהוי אוטומטי" : "טופס 106 מהמעסיק"}</p>
+        <p className="text-xs text-slate-600">{investmentsOnly ? "עד 30 קבצים יחד · 867 דיגיטלי (PDF) או IBKR Flex (XML)" : start ? "106, ביטוח לאומי, פנסיה, תרומות, 867 ו־IBKR" : "PDF או צילום JPG / PNG עד 15MB"}</p>
         {start && <p className="text-xs text-slate-600">עד 30 קבצים יחד · PDF, JPG, PNG, XML · עד 15MB לקובץ</p>}
       </div>
-      <input multiple ref={fileInput} type="file" hidden aria-label="קובץ להעלאה" accept={start ? ".pdf,.jpg,.jpeg,.png,.xml" : ".pdf,.jpg,.jpeg,.png"}
+      <input multiple ref={fileInput} type="file" hidden aria-label="קובץ להעלאה" accept={investmentsOnly ? ".pdf,.xml" : start ? ".pdf,.jpg,.jpeg,.png,.xml" : ".pdf,.jpg,.jpeg,.png"}
         onChange={event => { void select(event.target.files); event.target.value = ""; }} />
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
           onClick={() => fileInput.current?.click()}>
-          <FileUp size={18} aria-hidden />{start ? "בחירת מסמכים" : fields.employers.some(e => e.sourceId) ? "הוספת טופס 106" : "העלאת טופס 106"}
+          <FileUp size={18} aria-hidden />{start || investmentsOnly ? "בחירת מסמכים" : fields.employers.some(e => e.sourceId) ? "הוספת טופס 106" : "העלאת טופס 106"}
         </button>
         {start && <button type="button" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-teal-800 hover:underline" onClick={manual}>
           <PencilLine size={16} aria-hidden />הזנת שכר ידנית
         </button>}
       </div>
     </div>
-    {start && !batch.length && selectedCount > 0 && <p role="status" className="text-sm text-teal-800">נוספו {accepted} מתוך {selectedCount} קבצים. {selectedCount > accepted && "קבצים שלא אושרו לא נכללו בחישוב."}</p>}
-    {start && imported && <p className="text-sm text-teal-800">דוח {imported.kind === "867" ? "867" : "IBKR"} נקלט. בדקו את הנתונים בשלב שוק ההון.</p>}
+    {(start || investmentsOnly) && !batch.length && selectedCount > 0 && <p role="status" className="text-sm text-teal-800">נוספו {accepted} מתוך {selectedCount} קבצים. {selectedCount > accepted && "קבצים שלא אושרו לא נכללו בחישוב."}</p>}
+    {start && accounts.length > 0 && <p className="text-sm text-teal-800">דוחות השקעות שנקלטו: {accounts.length}. בדקו אותם בשלב שוק ההון.</p>}
     {start && fields.certificates.map((row, i) => <div key={row.sourceId} className="flex flex-wrap items-center justify-between gap-2 border-b border-teal-200 py-2 text-sm">
       <span>{labels[row.kind]} · {row.amount} ₪ {isIncome(row.kind) && `· מס שנוכה ${row.withheld} ₪`}</span>
       <button className="text-rose-800 underline" onClick={() => dispatch({ type: "set", patch: { certificates: fields.certificates.filter((_, index) => index !== i) } })}>הסרה</button>
@@ -208,7 +210,7 @@ export function Upload106({ start = false }: { start?: boolean }) {
       {investment && <div className="space-y-3 text-sm">
         <p>{investment.kind === "867" ? `מחזור מכירות: ${investment.form.turnoverIls} ₪ · מס שנוכה: ${investment.form.capitalGainsTaxWithheldIls} ₪` :
           `${investment.activity.trades.length} עסקאות · ${investment.activity.dividends.length} דיבידנדים. יש להשלים חישוב שערים בשלב שוק ההון.`}</p>
-        <label className="flex gap-2"><input type="checkbox" checked={verified} onChange={e => setVerified(e.target.checked)} />בדקתי את סוג הדוח והשנה. זהו דוח ההשקעות שלי.</label>
+        <label className="flex gap-2"><input type="checkbox" checked={verified} onChange={e => setVerified(e.target.checked)} />בדקתי את סוג הדוח והשנה. הדוח שלי, מלא לשנה זו ולא נכלל בדוח אחר.</label>
         <p className="text-xs">{DISCLAIMER_SHORT}</p>
       </div>}
       {message && <p className="mb-4 flex items-center gap-2 text-sm" role={busy ? "status" : "alert"}>

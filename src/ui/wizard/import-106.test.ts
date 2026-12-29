@@ -16,7 +16,7 @@ describe("106 import into the annual case", () => {
     expect(first.employers).toHaveLength(1);
     expect(first.creditPoints).toBe(initialFields.creditPoints);
     expect(first.employers[0]?.reportedPoints).toBe("2.75");
-    expect(buildRefundInput(first, null, null)).toMatchObject({
+    expect(buildRefundInput(first)).toMatchObject({
       employers: [{ employerName: "דוגמה", taxableIncomeIls: 120000, taxWithheldIls: 13000 }],
       credits: { pensionEmployeeIls: 6500, lifeInsuranceIls: 300, donationsIls: 250 },
     });
@@ -25,8 +25,8 @@ describe("106 import into the annual case", () => {
     const manual = { ...initialFields, employers: [{ name: "", income: "9000", withheld: "0" }], donations: "100" };
     const merged = { ...manual, ...apply106(manual, draft) };
     expect(merged.employers).toHaveLength(2);
-    expect(buildRefundInput(merged, null, null).credits?.donationsIls).toBe(350);
-    expect(buildRefundInput({ ...merged, employers: manual.employers }, null, null).credits?.donationsIls).toBe(100);
+    expect(buildRefundInput(merged).credits?.donationsIls).toBe(350);
+    expect(buildRefundInput({ ...merged, employers: manual.employers }).credits?.donationsIls).toBe(100);
   });
   it("rejects reuploads, including after a manual correction", () => {
     expect(() => draft106(parsed, "a", 2025, first.employers)).toThrow(/כבר/);
@@ -39,6 +39,6 @@ describe("106 import into the annual case", () => {
   });
   it("requires manual completion of missing withholding", () => {
     const partial = { ...initialFields, ...apply106(initialFields, { ...draft, withheld: "" }) };
-    expect(() => buildRefundInput(partial, null, null)).toThrow(/מס שנוכה/);
+    expect(() => buildRefundInput(partial)).toThrow(/מס שנוכה/);
   });
 });

@@ -1,5 +1,5 @@
 import type { Form867 } from "@/parsers/form-867";
-import { getTaxYearConfig } from "./config";
+import { getTaxYearConfig, lossOffsetOrder } from "./config";
 
 /**
  * ⚠️ הנחת עבודה, טעון אימות רו"ח. ⚠️
@@ -39,7 +39,7 @@ export function computeFrom867(form: Form867): Form867TaxResult {
   const totalGainsIls = form.gainsByRate.reduce((s, g) => s + g.amountIls, 0);
 
   // קיזוז הפסדים מול הרווחים בשיעור הגבוה ביותר תחילה.
-  const buckets = [...form.gainsByRate].sort((a, b) => b.rate - a.rate);
+  const buckets = [...form.gainsByRate].sort(lossOffsetOrder);
   let remainingLoss = form.offsettableLossesIls;
   let capitalGainsTaxDueIls = 0;
   for (const bucket of buckets) {

@@ -218,27 +218,40 @@ export function parseFlexQueryXml(xml: string): ParsedActivity {
   const trades: RawTrade[] = [];
   const dividends: RawDividend[] = [];
   const withholdings: RawWithholding[] = [];
+  const ids = new Set<string>();
+  function identify(record: Record<string, unknown>) {
+    const id = getString(record, "accountId")?.trim().toUpperCase();
+    if (id) ids.add(id);
+  }
   const accountCurrencies = new Set<string>();
 
   for (const statement of statements) {
     const accountInfo = statement["AccountInformation"] as Record<string, unknown> | undefined;
+    identify(statement);
+    if (accountInfo) identify(accountInfo);
     const baseCurrency = accountInfo ? getString(accountInfo, "currency") : undefined;
     if (baseCurrency) accountCurrencies.add(baseCurrency);
 
     const tradesContainer = statement["Trades"] as Record<string, unknown> | undefined;
     const tradeRecords = toArray(tradesContainer?.["Trade"]) as Record<string, unknown>[];
     for (const record of tradeRecords) {
+      identify(record);
       const trade = parseTrade(record, { warn });
       if (trade !== null) trades.push(trade);
     }
 
     const cashContainer = statement["CashTransactions"] as Record<string, unknown> | undefined;
     const cashRecords = toArray(cashContainer?.["CashTransaction"]) as Record<string, unknown>[];
+    cashRecords.forEach(identify);
     const cash = parseCashTransactions(cashRecords, { warn });
     dividends.push(...cash.dividends);
     withholdings.push(...cash.withholdings);
   }
 
+  if (ids.size > 1 || statements.length > 1) {
+    throw new Error("יש לייצא קובץ Flex נפרד עם דוח אחד לכל חשבון.");
+  }
+  const [accountId] = ids;
   if (trades.length === 0 && dividends.length === 0 && withholdings.length === 0) {
     warn("לא נמצאו עסקאות, דיבידנדים או ניכויי מס בדוח. ודא שה-Flex Query כולל את הסקשנים Trades ו-CashTransactions.");
   }
@@ -247,6 +260,7 @@ export function parseFlexQueryXml(xml: string): ParsedActivity {
     trades,
     dividends,
     withholdings,
+    ...(accountId ? { accountId } : {}),
     accountCurrencies: [...accountCurrencies],
     warnings,
   };

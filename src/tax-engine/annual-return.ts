@@ -75,6 +75,7 @@ export function computeAnnualReturn(input: AnnualReturnInput): AnnualTaxResult {
   return {
     taxYear: input.taxYear,
     capitalGains,
+    capitalGainsRate: rate,
     dividends,
     capitalGainsTaxIls,
     dividendGrossTaxIls,

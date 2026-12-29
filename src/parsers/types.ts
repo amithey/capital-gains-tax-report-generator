@@ -89,6 +89,7 @@ export interface ParsedActivity {
   /**
    * מטבעות הבסיס של החשבון כפי שזוהו בקלט (אם דווחו). אינפורמטיבי בלבד.
    */
+  readonly accountId?: string;
   readonly accountCurrencies?: readonly CurrencyCode[];
   /**
    * אזהרות לא-חוסמות שנאספו במהלך ה-parse (שורות שדולגו, שדות חסרים וכו').

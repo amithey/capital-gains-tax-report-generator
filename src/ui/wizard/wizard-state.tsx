@@ -1,8 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
-import type { AnnualTaxResult, CreditPointsProfile } from "@/tax-engine";
-import type { ImportResult } from "@/ui/import-file";
+import type { CreditPointsProfile } from "@/tax-engine";
+import type { InvestmentAccount } from "./investments";
 import { EMPTY_FILING_PROFILE, type FilingProfile } from "@/report/filing-profile";
 
 /** נתוני התיק נשמרים בזיכרון בלבד עד רענון הדף או איפוס. */
@@ -76,7 +76,6 @@ export interface WizardFields {
   /** "auto" = המסלול המומלץ. */
   rentChosenTrack: "auto" | "exempt" | "flat10" | "marginal";
   // משקיע
-  substantialShareholder: boolean;
 }
 
 export const initialFields: WizardFields = {
@@ -115,7 +114,6 @@ export const initialFields: WizardFields = {
   rentAge60: false,
   rentTaxPaid: "",
   rentChosenTrack: "auto",
-  substantialShareholder: false,
 };
 
 export type WizardAction =
@@ -181,12 +179,8 @@ interface WizardContextValue {
   next: () => void;
   back: () => void;
   // נתוני משקיע (לא ניתנים לסריאליזציה — קובץ מפורסר ותוצאת חישוב שערים)
-  imported: ImportResult | null;
-  setImported: (r: ImportResult | null) => void;
-  flexResult: AnnualTaxResult | null;
-  setFlexResult: (r: AnnualTaxResult | null) => void;
-  importedFileName: string | null;
-  setImportedFileName: (s: string | null) => void;
+  accounts: InvestmentAccount[];
+  setAccounts: React.Dispatch<React.SetStateAction<InvestmentAccount[]>>;
   /** מחיקת כל הנתונים מהדפדפן וחזרה להתחלה. */
   changeYear: (year: number) => void;
   reset: () => void;
@@ -196,9 +190,7 @@ const WizardContext = createContext<WizardContextValue | null>(null);
 
 export function WizardProvider({ children }: { children: ReactNode }) {
   const [fields, dispatch] = useReducer(wizardReducer, initialFields);
-  const [imported, setImported] = useState<ImportResult | null>(null);
-  const [flexResult, setFlexResult] = useState<AnnualTaxResult | null>(null);
-  const [importedFileName, setImportedFileName] = useState<string | null>(null);
+  const [accounts, setAccounts] = useState<InvestmentAccount[]>([]);
   useEffect(() => {
     // ניקוי חד-פעמי של נתונים מגרסה קודמת, ללא קריאה או כתיבה מחדש.
     try {
@@ -213,9 +205,7 @@ export function WizardProvider({ children }: { children: ReactNode }) {
   const currentStep = steps[stepIndex] ?? steps[0]!;
 
   function clearFiles() {
-    setImported(null);
-    setFlexResult(null);
-    setImportedFileName(null);
+    setAccounts([]);
   }
 
   const value: WizardContextValue = {
@@ -225,16 +215,12 @@ export function WizardProvider({ children }: { children: ReactNode }) {
     currentStep,
     next: () => dispatch({ type: "goToStep", index: Math.min(stepIndex + 1, steps.length - 1) }),
     back: () => dispatch({ type: "goToStep", index: Math.max(stepIndex - 1, 0) }),
-    imported,
-    setImported,
-    flexResult,
-    setFlexResult,
-    importedFileName,
-    setImportedFileName,
+    accounts,
+    setAccounts,
     changeYear: (year) => {
       const { taxYear, profiles, filing, ...details } = fields;
       if (taxYear === year) return;
-      const hasData = importedFileName || Object.entries(details).some(([k, v]) => v !== initialFields[k as keyof typeof details])
+      const hasData = accounts.length || Object.entries(details).some(([k, v]) => v !== initialFields[k as keyof typeof details])
         || Object.entries(filing).some(([k, v]) => k !== "benefits" && v !== "unknown");
       if (hasData && !window.confirm("החלפת שנת המס תמחק את הסכומים, התשובות והקבצים של השנה הנוכחית. להמשיך?")) return;
       clearFiles();

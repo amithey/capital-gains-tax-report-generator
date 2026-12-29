@@ -1,18 +1,13 @@
 import { total } from "./certificate-input";
 import {
-  computeFrom867,
   computeCreditPoints,
   computeSelfEmployed,
-  investmentFrom867,
-  investmentFromFlex,
-  type AnnualTaxResult,
   type EmployerIncome,
-  type InvestmentTaxInput,
   type RefundInput,
   type RentalRefundInput,
   type SelfEmployedResult,
 } from "@/tax-engine";
-import type { ImportResult } from "@/ui/import-file";
+import { portfolio, type Reports } from "./investments";
 import { num, type WizardFields } from "./wizard-state";
 import { validateCase } from "./validate-case";
 
@@ -74,24 +69,6 @@ export function rentalFromFields(fields: WizardFields): RentalRefundInput | unde
   };
 }
 
-export interface InvestmentBundle {
-  input: InvestmentTaxInput;
-  label: string;
-}
-
-export function investmentFromImport(
-  imported: ImportResult | null,
-  flexResult: AnnualTaxResult | null,
-): InvestmentBundle | undefined {
-  if (imported?.kind === "867") {
-    return { input: investmentFrom867(computeFrom867(imported.form)), label: "טופס 867" };
-  }
-  if (flexResult) {
-    return { input: investmentFromFlex(flexResult), label: "ברוקר זר" };
-  }
-  return undefined;
-}
-
 /** שכר שנתי ממקורות בלתי תלויים. בדיקת ההתאמה והשלמות קודמת לחישוב ב-prepareFiling. */
 export function partnerSalaryInput({ filing, partner, taxYear }: WizardFields): RefundInput | null {
   if (filing.spouse !== "yes" || partner.mode !== "salary") return null;
@@ -109,12 +86,11 @@ export function partnerSalaryInput({ filing, partner, taxYear }: WizardFields): 
 
 export function buildRefundInput(
   fields: WizardFields,
-  imported: ImportResult | null,
-  flexResult: AnnualTaxResult | null,
+  accounts: Reports = [],
 ): RefundInput {
-  const issues = validateCase(fields, imported, flexResult);
+  const issues = validateCase(fields, accounts);
   if (issues.length) throw new Error(issues.map((issue) => issue.message).join("\n"));
-  const investment = fields.profiles.investor ? investmentFromImport(imported, flexResult) : undefined;
+  const investment = fields.profiles.investor ? portfolio(accounts) : undefined;
   const selfEmployed = selfEmployedFromFields(fields);
   const rental = rentalFromFields(fields);
   // כל 106 שייך למעסיק אחד. את הסכומים הידניים הנוספים מוסיפים רק פעם אחת.
