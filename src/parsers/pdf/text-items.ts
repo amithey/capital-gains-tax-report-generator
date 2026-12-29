@@ -10,4 +10,6 @@ export interface TextItem {
   /** מיקום אנכי מנורמל מלמעלה (גדל כלפי מטה). */
   readonly y: number;
   readonly page: number;
+  readonly width?: number;
+  readonly confidence?: number;
 }

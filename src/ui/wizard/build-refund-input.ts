@@ -116,15 +116,18 @@ export function buildRefundInput(
   const investment = fields.profiles.investor ? investmentFromImport(imported, flexResult) : undefined;
   const selfEmployed = selfEmployedFromFields(fields);
   const rental = rentalFromFields(fields);
+  // כל 106 שייך למעסיק אחד. את הסכומים הידניים הנוספים מוסיפים רק פעם אחת.
+  const annual = (key: "pension" | "life" | "donations") =>
+    fields.employers.reduce((sum, employer) => sum + num(employer[key]), num(fields[key]));
   return {
     taxYear: fields.taxYear,
     employers: fields.profiles.employee ? employersFromFields(fields) : [],
     creditPoints: num(fields.creditPoints),
     earnedIncomeOnlyPoints: computeCreditPoints(fields.taxYear, fields.eligibility).childPoints,
     credits: fields.profiles.employee ? {
-      ...(fields.pension.trim() ? { pensionEmployeeIls: num(fields.pension) } : {}),
-      ...(fields.life.trim() ? { lifeInsuranceIls: num(fields.life) } : {}),
-      ...(fields.donations.trim() ? { donationsIls: num(fields.donations) } : {}),
+      pensionEmployeeIls: annual("pension"),
+      lifeInsuranceIls: annual("life"),
+      donationsIls: annual("donations"),
     } : {},
     ...(investment ? { investment: investment.input } : {}),
     ...(selfEmployed ? { selfEmployed } : {}),

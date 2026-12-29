@@ -1,4 +1,4 @@
-import type { TextItem } from "./text-items";
+import type { TextItem } from "../pdf/text-items";
 import type { Form867, GainAtRate } from "./types";
 
 /**

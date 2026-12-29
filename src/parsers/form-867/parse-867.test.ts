@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parse867 } from "./parse-867";
-import type { TextItem } from "./text-items";
+import type { TextItem } from "../pdf/text-items";
 
 /**
  * Fixtures אלה נגזרים מהגאומטריה של קבצי 867 אמיתיים (קואורדינטות pdf.js),

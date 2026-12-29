@@ -37,6 +37,9 @@ export function validateCase(fields: WizardFields, imported: ImportResult | null
     fields.employers.forEach((e, i) => {
       check(`employers.${i}.income`, e.income, `מעסיק ${i + 1} - הכנסה חייבת`, "employee");
       check(`employers.${i}.withheld`, e.withheld, `מעסיק ${i + 1} - מס שנוכה`, "employee");
+      for (const [key, label] of [["pension", "פנסיה"], ["life", "ביטוח חיים"], ["donations", "תרומות"]] as const) {
+        check(`employers.${i}.${key}`, e[key] ?? "", `מעסיק ${i + 1} - ${label}`, "employee", false);
+      }
     });
   }
   for (const [key, label] of [["pension", "הפקדות עובד לפנסיה"], ["life", "ביטוח חיים"], ["donations", "תרומות"]] as const) {

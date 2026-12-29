@@ -13,6 +13,11 @@ export interface EmployerRow {
   name: string;
   income: string;
   withheld: string;
+  pension?: string;
+  life?: string;
+  donations?: string;
+  reportedPoints?: string;
+  sourceId?: string;
 }
 
 export interface ExpenseRow {
